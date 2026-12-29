@@ -79,6 +79,9 @@ This independent pre-release package covers selected operations. See the
 
 ## Verify the package
 
+Before proposing a change, read [Human decisions and agent reviews](AGENTS.md#human-decisions-and-agent-reviews)
+and the [Haskell working agreement v1](.agents/workflow-v1.md).
+
 Hpack 0.39.6 (bundled with the pinned Stack version) generates
 `alpaca-market-data-api.cabal` from `package.yaml`. Keep both files in sync.
 
