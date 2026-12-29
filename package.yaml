@@ -17,6 +17,8 @@ tested-with: GHC == 9.10.3
 extra-doc-files:
   - CHANGELOG.md
   - README.md
+  - AGENTS.md
+  - .agents/workflow-v1.md
   - docs/US-STOCKS.md
   - docs/BASIC-REST.md
   - docs/BASIC-ACCESS.md
