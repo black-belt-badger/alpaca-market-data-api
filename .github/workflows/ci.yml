@@ -1,0 +1,39 @@
+name: Verify alpaca-market-data-api
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: '3.16.1.0'
+          enable-stack: true
+          stack-version: '3.11.1'
+      - run: stack --hpack-force test --ghc-options=-Werror
+      - run: git diff --exit-code -- alpaca-market-data-api.cabal stack.yaml.lock
+      - run: cabal check
+      - name: Check request construction without network access
+        run: >-
+          stack test alpaca-market-data-api:test:alpaca-market-data-api-live
+          --flag alpaca-market-data-api:live-integration
+          --test-arguments=--safety-only --ghc-options=-Werror
+      - run: stack haddock --no-haddock-deps
+      - run: stack sdist --test-tarball
+      - run: ./scripts/check-external-consumer.sh
+      - name: Verify the documented commands with Cabal archive permissions
+        run: |
+          work=$(mktemp -d)
+          cabal sdist --output-directory "$work"
+          tar -xzf "$work"/alpaca-market-data-api-*.tar.gz -C "$work"
+          cd "$work"/alpaca-market-data-api-*/
+          bash scripts/check-external-consumer.sh
+          status=0
+          env -u ALPACA_MARKET_DATA_API_LIVE bash scripts/test-alpaca.sh 2>disabled.log || status=$?
+          test "$status" -eq 1
+          grep -F 'Live Market Data checks are disabled' disabled.log

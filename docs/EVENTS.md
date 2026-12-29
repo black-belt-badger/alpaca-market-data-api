@@ -139,7 +139,7 @@ are `capital_gains_distribution`, `cash_dividend`, `cash_merger`,
 The [US Market Data OpenAPI](https://docs.alpaca.markets/openapi/market-data-api.json)
 1.1 snapshot dated 28 December 2026 has SHA-256
 `b5ff02e6cdb20dba3ebb9f7bc7ee71c4251e4413b9a8f808a47462e16ddaec2f`.
-The [27 December Basic audit](https://github.com/black-belt-badger/arkalos/blob/03ae785578233dfd02950d12bf57b7fe23d49ae0/docs/release/alpaca-market-data-41/routes.md)
+The [27 December Basic audit](BASIC-ACCESS.md#baseline-availability-checks)
 recorded HTTP 200 on the listed production REST selections and a
 successful SSE handshake. Live payload framing, replay retention and
 sandbox access remain unverified. The [Client events guide](https://hackage.haskell.org/package/alpaca-market-data-client-0.1.0.0/src/docs/EVENTS.md)

@@ -80,7 +80,7 @@ All eight routes support the schema selectors `Us` (`us`), `Us1` (`us-1`),
 `Eu1` (`eu-1`), `Us2` (`us-2`) and `Bs1` (`bs-1`). The location descriptions
 name Alpaca US and Kraken US and EU only. Service for the last two values
 remains unverified. Historical quotes at `us-1` start on 14 October 2025
-according to the [limits audit](https://github.com/black-belt-badger/arkalos/blob/03ae785578233dfd02950d12bf57b7fe23d49ae0/docs/release/alpaca-market-data-41/limits.md).
+according to the [limits audit](BASIC-ACCESS.md#crypto-history).
 The documented anonymous exception names historical crypto. Do not rely
 on anonymous access to latest values or snapshots.
 
@@ -134,10 +134,10 @@ pricing methodology does not grant direct SIP access.
 The [US Market Data OpenAPI](https://docs.alpaca.markets/openapi/market-data-api.json)
 1.1 snapshot dated 28 December 2026 has SHA-256
 `b5ff02e6cdb20dba3ebb9f7bc7ee71c4251e4413b9a8f808a47462e16ddaec2f`.
-The [27 December audit](https://github.com/black-belt-badger/arkalos/blob/03ae785578233dfd02950d12bf57b7fe23d49ae0/docs/release/alpaca-market-data-41/routes.md)
+The [27 December audit](BASIC-ACCESS.md#baseline-availability-checks)
 recorded HTTP 200 on these paths for US crypto, option history and metadata,
 indicative option data, symbol-filtered news and stock screeners.
-[Restricted access](https://github.com/black-belt-badger/arkalos/blob/03ae785578233dfd02950d12bf57b7fe23d49ae0/docs/release/alpaca-market-data-41/paid-access.md)
+[Restricted access](BASIC-ACCESS.md#restricted-access)
 is separate. These offline tests make no new availability claims.
 The optional broker header `End-User-Id` is outside retail Basic.
 The [Client Basic REST guide](https://hackage.haskell.org/package/alpaca-market-data-client-0.1.0.0/src/docs/BASIC-REST.md) maps these operations

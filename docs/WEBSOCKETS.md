@@ -12,7 +12,7 @@ Use `streamUrl Production feed` on `wss://stream.data.alpaca.markets`.
 Pass the pair from `contentType feed` to the handshake. The table maps
 each supported path to its entire **offline** contract. The last column
 lists the one channel acknowledged per production path in the
-[baseline inventory](https://github.com/black-belt-badger/arkalos/blob/03ae785578233dfd02950d12bf57b7fe23d49ae0/docs/release/alpaca-market-data-41/transports.md#free-websocket-scope).
+[baseline inventory](BASIC-ACCESS.md#websockets).
 Live delivery and actual entitlement for individual pairs remain unverified
 by this package. In particular, derived overnight quotes are indicative
 and trades delayed. Silence cannot establish a feed restriction.

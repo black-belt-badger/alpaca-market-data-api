@@ -53,6 +53,7 @@ extra-doc-files:
     README.md
     docs/US-STOCKS.md
     docs/BASIC-REST.md
+    docs/BASIC-ACCESS.md
     docs/EVENTS.md
     docs/WEBSOCKETS.md
     docs/FIXTURE-PROVENANCE.md

@@ -97,10 +97,10 @@ not consult a calendar of announced leap seconds.
 ## Feeds and evidence
 
 Select the feed explicitly to avoid account-dependent defaults. The
-[Basic samples](https://github.com/black-belt-badger/arkalos/blob/03ae785578233dfd02950d12bf57b7fe23d49ae0/docs/release/alpaca-market-data-41/routes.md)
+[Basic samples](BASIC-ACCESS.md#baseline-availability-checks)
 from 27 December 2026 recorded HTTP 200 for all 18 paths using older
 SIP auctions, tape C conditions and IEX elsewhere. These observations
-establish sample access only. See the [access comparisons](https://github.com/black-belt-badger/arkalos/blob/03ae785578233dfd02950d12bf57b7fe23d49ae0/docs/release/alpaca-market-data-41/paid-access.md).
+establish sample access only. See the [access comparisons](BASIC-ACCESS.md#restricted-access).
 
 | Operations | Selection and access |
 | --- | --- |
