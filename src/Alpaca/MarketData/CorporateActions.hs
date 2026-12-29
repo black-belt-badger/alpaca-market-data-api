@@ -1,0 +1,111 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+-- | Corporate actions on the REST origin from 'Alpaca.MarketData.Common.restBaseUrl'. This is a
+-- query by processing date or ID. For mutations see "Alpaca.Streaming.CorporateActions".
+module Alpaca.MarketData.CorporateActions
+  ( corporateActions, ActionQuery (..), defaultActionQuery, nextActionPage
+  , Selection (..), ActionFilters (..), defaultActionFilters, Region (..), DataQuality (..)
+  , ActionId, actionIdText, parseActionId, ActionType (..), actionName
+  , ActionPage (..), CorporateAction (..), ActionDetails (..)
+  , Security (..), Allocation (..), PaymentDates (..), GainRates (..)
+  , DividendType (..), LotteryType (..)
+  ) where
+
+import Data.Aeson (FromJSON (..), Object, withObject, (.:))
+import qualified Data.Aeson.Key as Key
+import qualified Data.Aeson.KeyMap as KM
+import Data.List.NonEmpty (NonEmpty, toList)
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Map
+import Data.Scientific (Scientific)
+import Data.Text (Text)
+import qualified Data.Text as Text
+import Data.Time (Day)
+import Alpaca.Endpoint (Endpoint)
+import Alpaca.MarketData.Common (Sort)
+import Alpaca.MarketData.CorporateActions.Types
+import Alpaca.MarketData.Internal
+import Alpaca.MarketData.Time (dayText)
+import Alpaca.Models (PageToken (..))
+
+-- | 'Complete' still includes already processed actions with incomplete
+-- information. 'AllData' also requests early, unprocessed records.
+data DataQuality = Complete | AllData deriving (Eq, Show)
+
+-- | Filters on the inclusive processing date range. Both bounds default
+-- to today, region to 'US' and quality to 'Complete'. Empty lists omit a filter.
+data ActionFilters = ActionFilters
+  { actionSymbols :: [Text]
+  , actionCusips :: [Text]
+  , actionTypes :: [ActionType]
+  , actionRegion :: Maybe Region
+  , actionStart :: Maybe Day
+  , actionEnd :: Maybe Day
+  , actionQuality :: Maybe DataQuality
+  } deriving (Eq, Show)
+
+-- | Omit all filter parameters.
+defaultActionFilters :: ActionFilters
+defaultActionFilters = ActionFilters [] [] [] Nothing Nothing Nothing Nothing
+
+-- | An ID lookup excludes every filter, including CUSIPs and quality.
+data Selection = ByIds (NonEmpty ActionId) | ByFilters ActionFilters deriving (Eq, Show)
+
+-- | Limit (1–1,000, default 100), page token and order apply to the entire selection.
+data ActionQuery = ActionQuery
+  { actionSelection :: Selection
+  , actionLimit :: Maybe Int
+  , actionPageToken :: Maybe PageToken
+  , actionSort :: Maybe Sort
+  } deriving (Eq, Show)
+
+-- | Use server defaults. Set explicit dates before paging across midnight.
+defaultActionQuery :: ActionQuery
+defaultActionQuery = ActionQuery (ByFilters defaultActionFilters) Nothing Nothing Nothing
+
+-- | Describe @GET /v1/corporate-actions@ with unescaped query values.
+corporateActions :: ActionQuery -> Either Text (Endpoint () ActionPage)
+corporateActions q = do
+  selection <- case actionSelection q of
+    ByIds ids -> pure (csv "ids" actionIdText (toList ids))
+    ByFilters f -> do
+      syms <- symbolFilter "symbols" (actionSymbols f)
+      cusips <- symbolFilter "cusips" (actionCusips f)
+      start <- traverse dayText (actionStart f)
+      end <- traverse dayText (actionEnd f)
+      case (actionStart f, actionEnd f) of
+        (Just a, Just b) | a > b -> Left "start must not be after end"
+        _ -> pure ()
+      let quality Complete = "complete"
+          quality AllData = "all"
+      pure $ syms ++ cusips ++ csv "types" actionName (actionTypes f)
+        ++ optional "region" (regionText <$> actionRegion f)
+        ++ optional "start" start ++ optional "end" end
+        ++ optional "data_quality" (quality <$> actionQuality f)
+  page <- pagination 1000 (actionLimit q) (actionPageToken q)
+  pure $ get ["v1","corporate-actions"] $
+    selection ++ page ++ optional "sort" (sortValue <$> actionSort q)
+
+-- | Only groups present on the wire appear in the map. Unknown groups
+-- are retained separately. Known groups always require typed rows.
+data ActionPage = ActionPage
+  { actionGroups :: Map ActionType [CorporateAction Scientific]
+  , otherActionGroups :: Object
+  , actionNextToken :: Maybe PageToken
+  } deriving (Eq, Show)
+
+instance FromJSON ActionPage where
+  parseJSON = withObject "ActionPage" $ \o -> do
+    groups <- o .: "corporate_actions"
+    let keys = [(kind,Key.fromText (actionName kind <> "s")) | kind <- [minBound..maxBound]]
+        known = Map.fromList [(kind,rows) | (kind,key) <- keys, Just rows <- [KM.lookup key groups]]
+        other = foldr (KM.delete . snd) groups keys
+        rowsFor kind value = parseJSON value >>= traverse (parseRestAction kind)
+    ActionPage <$> Map.traverseWithKey rowsFor known <*> pure other <*> cursor o
+
+-- | Resume even when all action groups are empty. The caller budgets
+-- requests and checks for repeated tokens.
+nextActionPage :: ActionPage -> ActionQuery -> Maybe ActionQuery
+nextActionPage page q = do
+  token <- actionNextToken page
+  if Text.null (unPageToken token) then Nothing else Just q { actionPageToken = Just token }

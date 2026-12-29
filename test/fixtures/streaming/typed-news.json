@@ -1,0 +1,14 @@
+[
+  {
+    "T":"n", "id":81000075, "headline":"Kite relay scheduled for May", "author":"",
+    "source":"paper-kites", "summary":"Two teams entered", "content":"<p>The course crosses the bay.</p>",
+    "created_at":"2032-04-06T16:11:12Z", "updated_at":"2032-04-06T16:11:12.108935721Z",
+    "symbols":["ZKLT","RZVD"], "url":"https://kites.invalid/relay", "provider_extension":{"priority":4}
+  },
+  {
+    "T":"n", "id":81000076, "headline":"Short bulletin", "source":"paper-kites",
+    "created_at":"2032-04-06T16:11:31Z", "updated_at":"2032-04-06T16:11:31Z",
+    "summary":"", "content":"", "author":"", "url":null
+  },
+  {"T":"future-news", "experimental":true}
+]

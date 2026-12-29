@@ -1,0 +1,159 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+-- | News v1beta1. Use 'newsArticlesWith' for date-only or timestamp bounds.
+-- The two content switches are independent. Treat HTML as untrusted text.
+module Alpaca.MarketData.News
+  ( NewsContent (..), newsArticlesWith
+  , NewsQuery (..), newsArticles, nextNewsPage
+  , NewsArticle (..), NewsImage (..), NewsPage (..)
+  ) where
+
+import Control.Monad (unless, when)
+import Data.Aeson (FromJSON (..), Key, Object, Value, withObject, (.:), (.:?))
+import Data.Aeson.Types (Parser)
+import Data.Char (isAlphaNum, isAscii, isHexDigit)
+import Data.Int (Int64)
+import qualified Data.Set as Set
+import Data.Text (Text)
+import qualified Data.Text as Text
+import Data.Time (UTCTime)
+import Network.URI (isURI)
+import Alpaca.Endpoint (Endpoint)
+import Alpaca.MarketData.Common
+import Alpaca.MarketData.Internal
+import Alpaca.MarketData.Time (articleTime)
+import Alpaca.Models (PageToken (..))
+
+-- | Set either switch to 'Nothing' to omit it, or send an explicit boolean.
+data NewsContent = NewsContent
+  { includeContent :: Maybe Bool -- ^ Request available article text.
+  , excludeContentless :: Maybe Bool -- ^ Filter out articles without text.
+  } deriving (Eq, Show)
+
+-- | Search by update time and optional symbols. Omit symbols with @[]@.
+-- The limit is 1–50, default 10. Pass 'nextNewsToken' to 'nextHistoryPage'
+-- and reuse the same content switches to resume.
+newsArticlesWith :: HistoryQuery -> NewsContent -> Either Text (Endpoint () NewsPage)
+newsArticlesWith q content = do
+  when (maybe False (\n -> n < 1 || n > 50) (historyLimit q)) $
+    Left "news limit must be 1..50"
+  symbols <- case historySymbols q of
+    [] -> pure []
+    ss -> do
+      value <- symbolsValue Nothing ss
+      pure [("symbols",value)]
+  bounds <- window q
+  token <- traverse tokenValue (historyPageToken q)
+  pure $ get ["v1beta1","news"] $ bounds ++ symbols
+    ++ optional "sort" (sortValue <$> historySort q)
+    ++ optional "limit" (shown <$> historyLimit q)
+    ++ optional "include_content" (boolText <$> includeContent content)
+    ++ optional "exclude_contentless" (boolText <$> excludeContentless content)
+    ++ optional "page_token" token
+  where
+    boolText True = "true"
+    boolText False = "false"
+
+-- | Original timestamp-based search. An empty symbol list omits the filter.
+data NewsQuery = NewsQuery
+  { newsStart :: Maybe UTCTime
+  , newsEnd :: Maybe UTCTime
+  , newsSymbols :: [Text]
+  , newsSort :: Maybe Sort
+  , newsLimit :: Maybe Int
+  , newsIncludeContent :: Maybe Bool
+  , newsExcludeContentless :: Maybe Bool
+  , newsPageToken :: Maybe PageToken
+  } deriving (Eq, Show)
+
+-- | Build a news search with inclusive UTC bounds and optional filters.
+newsArticles :: NewsQuery -> Either Text (Endpoint () NewsPage)
+newsArticles q = newsArticlesWith
+  (HistoryQuery (newsSymbols q) (AtUTC <$> newsStart q) (AtUTC <$> newsEnd q)
+                (newsLimit q) (newsSort q) (newsPageToken q))
+  (NewsContent (newsIncludeContent q) (newsExcludeContentless q))
+
+-- | Resume a t'NewsQuery' without changing the filters, even after an empty page.
+nextNewsPage :: NewsPage -> NewsQuery -> Maybe NewsQuery
+nextNewsPage page query =
+  case nextNewsToken page of
+    Just token | not (Text.null (unPageToken token)) ->
+      Just query { newsPageToken = Just token }
+    _ -> Nothing
+
+-- | An image URI with size @thumb@, @small@ or @large@.
+data NewsImage = NewsImage
+  { newsImageSize :: Text, newsImageUrl :: Text
+  } deriving (Eq, Show)
+instance FromJSON NewsImage where
+  parseJSON = withObject "NewsImage" $ \o -> do
+    size <- o .: "size"
+    unless (size `elem` ["thumb","small","large"]) $ fail "invalid image size"
+    NewsImage size <$> (o .: "url" >>= uri)
+
+-- network-uri 2.6.4 accepts a narrower IPvFuture syntax and allows padded
+-- IPv4 octets and zone identifiers within IPv6. Check IP literals against
+-- RFC 3986 §3.2.2, including the removal of the zone extension in RFC 9844.
+-- After validating IPvFuture use a known IP literal to check its position
+-- and the rest of the URI. Always return the original, unmodified text.
+uri :: Text -> Parser Text
+uri value = do
+  let (prefix, rest) = Text.breakOn "[" value
+      (literal, suffix) = Text.breakOn "]" (Text.drop 1 rest)
+      valid = case Text.uncons literal of
+        Just (v, host) | v == 'v' || v == 'V' ->
+          validFuture host && isURI (Text.unpack (prefix <> "[::1" <> suffix))
+        _ -> not (Text.any (== '%') literal) && validOctets literal && isURI (Text.unpack value)
+  unless valid $ fail "invalid news URI"
+  pure value
+  where
+    validFuture host =
+      let (version, rest) = Text.span isHexDigit host
+      in not (Text.null version) && Text.isPrefixOf "." rest
+        && Text.length rest > 1 && Text.all allowed rest
+    allowed c = (isAscii c && isAlphaNum c) || c `elem` ("-._~!$&'()*+,;=:" :: String)
+    validOctets literal =
+      let (_, tailPart) = Text.breakOnEnd ":" literal
+          padded octet = Text.isPrefixOf "0" octet && Text.length octet > 1
+      in not (Text.isInfixOf "." tailPart && any padded (Text.splitOn "." tailPart))
+
+nonempty :: Object -> Key -> Parser Text
+nonempty o key = do
+  value <- o .: key
+  when (Text.null value) $ fail "expected nonempty text"
+  pure value
+
+-- | Article content and images are required, even when empty. 'articleContent'
+-- retains its original type and decodes as @Just text@. The optional URL
+-- may also be null. IDs are checked as signed 64-bit values. The two
+-- timestamps retain the first twelve fractional digits (picoseconds).
+data NewsArticle = NewsArticle
+  { articleId :: Integer
+  , articleHeadline :: Text
+  , articleAuthor :: Text
+  , articleCreatedAt :: UTCTime
+  , articleUpdatedAt :: UTCTime
+  , articleSummary :: Text
+  , articleContent :: Maybe Text
+  , articleImages :: [NewsImage]
+  , articleSymbols :: [Text]
+  , articleSource :: Text
+  , articleUrl :: Maybe Text
+  } deriving (Eq, Show)
+instance FromJSON NewsArticle where
+  parseJSON = withObject "NewsArticle" $ \o -> do
+    identifier <- o .: "id" :: Parser Int64
+    images <- o .: "images" :: Parser [Value]
+    when (Set.size (Set.fromList images) /= length images) $ fail "duplicate news image"
+    NewsArticle (toInteger identifier) <$> nonempty o "headline"
+      <*> o .: "author" <*> articleTime "created_at" o <*> articleTime "updated_at" o
+      <*> o .: "summary" <*> (Just <$> o .: "content") <*> traverse parseJSON images
+      <*> o .: "symbols" <*> nonempty o "source" <*> (o .:? "url" >>= traverse uri)
+
+-- | Articles in provider order and a required, nullable continuation.
+data NewsPage = NewsPage
+  { newsItems :: [NewsArticle], nextNewsToken :: Maybe PageToken
+  } deriving (Eq, Show)
+instance FromJSON NewsPage where
+  parseJSON = withObject "NewsPage" $ \o ->
+    NewsPage <$> o .: "news" <*> cursor o

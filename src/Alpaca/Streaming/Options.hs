@@ -1,0 +1,153 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+-- | Pure MessagePack contracts for Alpaca OPRA and indicative option streams.
+-- Frames and outbound commands are binary; no WebSocket/TLS transport here.
+module Alpaca.Streaming.Options
+  ( OptionTrade (..)
+  , OptionQuote (..)
+  , OptionMessage (..)
+  , decodeOptionFrame
+  , optionAuthFrame
+  , optionSubscriptionFrame
+  ) where
+
+import Data.Aeson (FromJSON (..), Value (..), withObject, (.:))
+import qualified Data.Aeson.Key as Key
+import qualified Data.Aeson.KeyMap as KeyMap
+import qualified Data.Aeson as Aeson
+import Data.Aeson.Types (Parser, parseEither)
+import qualified Data.ByteString as ByteString
+import qualified Data.ByteString.Lazy as LazyByteString
+import Data.Char (isControl)
+import Data.MessagePack (Object (..), pack)
+import Data.Scientific (Scientific)
+import Data.Text (Text)
+import qualified Data.Text as Text
+import Data.Time (UTCTime)
+import qualified Data.Vector as Vector
+
+import Alpaca.MarketData.Time (timestamp, timeText)
+import Alpaca.Streaming.Fields (eventSymbol, nonNegative)
+import Alpaca.Streaming.MessagePack (unpackFrame)
+import Alpaca.Streaming.MarketData
+  ( StreamChannel, StreamFeed (..), StreamMessage (..)
+  , SubscriptionAction, subscriptionMessage
+  )
+
+-- Apply the same UTC year range to offset strings and binary timestamps.
+optionTime :: Aeson.Object -> Parser UTCTime
+optionTime fields = do
+  instant <- timestamp fields
+  either (fail . Text.unpack) (const (pure instant)) (timeText instant)
+
+data OptionTrade = OptionTrade
+  { optionTradeSymbol :: Text
+  , optionTradeTime :: UTCTime
+  , optionTradePrice :: Scientific
+  , optionTradeSize :: Integer
+  , optionTradeExchange :: Text
+  , optionTradeCondition :: Text
+  } deriving (Eq, Show)
+
+instance FromJSON OptionTrade where
+  parseJSON = withObject "OptionTrade" $ \o ->
+    OptionTrade <$> eventSymbol o <*> optionTime o <*> nonNegative o "p"
+      <*> nonNegative o "s" <*> o .: "x" <*> o .: "c"
+
+data OptionQuote = OptionQuote
+  { optionQuoteSymbol :: Text
+  , optionQuoteTime :: UTCTime
+  , optionQuoteBidExchange :: Text
+  , optionQuoteBidPrice :: Scientific
+  , optionQuoteBidSize :: Integer
+  , optionQuoteAskExchange :: Text
+  , optionQuoteAskPrice :: Scientific
+  , optionQuoteAskSize :: Integer
+  , optionQuoteCondition :: Text
+  } deriving (Eq, Show)
+
+instance FromJSON OptionQuote where
+  parseJSON = withObject "OptionQuote" $ \o ->
+    OptionQuote <$> eventSymbol o <*> optionTime o
+      <*> o .: "bx" <*> nonNegative o "bp" <*> nonNegative o "bs"
+      <*> o .: "ax" <*> nonNegative o "ap" <*> nonNegative o "as" <*> o .: "c"
+
+-- | Keep unknown MessagePack event fields as a parsed JSON-shaped Value.
+-- This is structural preservation, not original wire bytes or float bits.
+data OptionMessage
+  = OptionTradeEvent OptionTrade Value
+  | OptionQuoteEvent OptionQuote Value
+  | OptionControl StreamMessage
+  | OptionUnknown Text Value
+  deriving (Eq, Show)
+
+-- | One MessagePack frame encodes an array of event maps, exactly as for
+-- stock/crypto JSON frames, but in binary. Accept RFC 3339 strings or
+-- MessagePack Timestamp (-1, 32/64/96 bits) in the event time field.
+-- Extension times are normalized to UTC text in the retained value.
+decodeOptionFrame :: StreamFeed -> ByteString.ByteString -> Either String [OptionMessage]
+decodeOptionFrame feed input
+  | not (optionFeed feed) = Left "option MessagePack requires OPRA or indicative feed"
+  | otherwise = do
+      json <- unpackFrame input
+      frame <- parseEither parseJSON json :: Either String [StreamMessage]
+      traverse fromStreamMessage frame
+
+fromStreamMessage :: StreamMessage -> Either String OptionMessage
+fromStreamMessage message = case message of
+  StreamData tag raw -> case tag of
+    "t" -> OptionTradeEvent <$> parseEither parseJSON raw <*> pure raw
+    "q" -> OptionQuoteEvent <$> parseEither parseJSON raw <*> pure raw
+    _ -> Right (OptionUnknown tag raw)
+  other -> Right (OptionControl other)
+
+-- | Encode option auth directly to MessagePack. The caller owns credentials,
+-- transport and redaction; returned binary bytes are sensitive. No Show value
+-- or log line is produced for credentials.
+optionAuthFrame :: Text -> Text -> Either Text ByteString.ByteString
+optionAuthFrame key secret
+  | bad key = Left "authentication key must be nonblank and contain no controls"
+  | bad secret = Left "authentication secret must be nonblank and contain no controls"
+  | otherwise = Right $ LazyByteString.toStrict $ pack $
+      ObjectMap $ Vector.fromList
+        [ (ObjectStr "action", ObjectStr "auth")
+        , (ObjectStr "key", ObjectStr key)
+        , (ObjectStr "secret", ObjectStr secret)
+        ]
+  where
+    bad value = Text.null (Text.strip value) || Text.any isControl value
+
+-- | Reuse the existing feed-specific subscription validator, including
+-- rejected wildcard option quotes (provider error 413). Emit binary only.
+-- No JSON request frame can escape this constructor.
+optionSubscriptionFrame
+  :: StreamFeed -> SubscriptionAction -> [(StreamChannel, [Text])]
+  -> Either Text ByteString.ByteString
+optionSubscriptionFrame feed action channels
+  | not (optionFeed feed) = Left "option MessagePack requires OPRA or indicative feed"
+  | otherwise = do
+      json <- subscriptionMessage feed action channels
+      value <- jsonToMsgpack json
+      pure $ LazyByteString.toStrict $ pack value
+
+optionFeed :: StreamFeed -> Bool
+optionFeed OptionOpra = True
+optionFeed OptionIndicative = True
+optionFeed _ = False
+
+-- | Convert only the JSON subset used by outgoing subscription commands;
+-- intentionally reject numeric payloads rather than accidentally round them.
+jsonToMsgpack :: Value -> Either Text Object
+jsonToMsgpack value = case value of
+  String s -> Right (ObjectStr s)
+  Bool b -> Right (ObjectBool b)
+  Null -> Right ObjectNil
+  Array a -> ObjectArray <$> traverse jsonToMsgpack a
+  Object o -> do
+    pairs <- traverse pair (KeyMap.toList o)
+    pure (ObjectMap $ Vector.fromList pairs)
+    where
+      pair (key, field) = do
+        packed <- jsonToMsgpack field
+        pure (ObjectStr (Key.toText key), packed)
+  Number _ -> Left "numeric field is not permitted in option subscription command"

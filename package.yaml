@@ -1,0 +1,136 @@
+name: alpaca-market-data-api
+version: 0.1.0.0
+synopsis: Pure typed contracts for Alpaca Market Data
+description: |
+  Build REST requests, decode paginated responses and replay
+  market data streams in Haskell. Includes stock, crypto, option,
+  news, screener, event contract and corporate action requests,
+  JSON and MessagePack codecs, SSE framing and pure session helpers.
+  Applications supply the transport.
+category: Web, Finance
+license: BSD-3-Clause
+license-file: LICENSE
+author: 9rove
+maintainer: "Marek Dudek <marek.dudek@gmail.com>"
+github: black-belt-badger/alpaca-market-data-api
+tested-with: GHC == 9.10.3
+extra-doc-files:
+  - CHANGELOG.md
+  - README.md
+  - docs/US-STOCKS.md
+  - docs/BASIC-REST.md
+  - docs/EVENTS.md
+  - docs/WEBSOCKETS.md
+  - docs/FIXTURE-PROVENANCE.md
+  - examples/offline-consumer/app/Main.hs
+  - examples/offline-consumer/app/Basic.hs
+  - examples/offline-consumer/app/EventRoutes.hs
+  - examples/offline-consumer/app/Streams.hs
+  - test/WebSocketSpec.hs
+  - test/EventContractsSpec.hs
+  - test/CorporateActionsSpec.hs
+  - test/BasicSpec.hs
+  - test/StockSpec.hs
+  - integration/Main.hs
+extra-source-files:
+  - scripts/check-external-consumer.sh
+  - stack.yaml
+  - stack.yaml.lock
+  - package.yaml
+  - examples/offline-consumer/package.yaml
+  - scripts/test-alpaca.sh
+  - test/fixtures/market-data/*.json
+  - test/fixtures/streaming/*.json
+  - test/fixtures/streaming/*.msgpack
+flags:
+  live-integration:
+    description: Build the opt-in GET-only Market Data integration suite
+    manual: true
+    default: false
+library:
+  source-dirs: src
+  exposed-modules:
+    - Alpaca.Decimal
+    - Alpaca.Endpoint
+    - Alpaca.Models
+    - Alpaca.MarketData.Common
+    - Alpaca.MarketData.Stocks
+    - Alpaca.MarketData.Stocks.Responses
+    - Alpaca.MarketData.Crypto
+    - Alpaca.MarketData.Options
+    - Alpaca.MarketData.News
+    - Alpaca.MarketData.Screener
+    - Alpaca.MarketData.EventContracts
+    - Alpaca.MarketData.CorporateActions
+    - Alpaca.MarketData.CorporateActions.Types
+    - Alpaca.Streaming.MarketData
+    - Alpaca.Streaming.SSE
+    - Alpaca.Streaming.CorporateActions
+    - Alpaca.Streaming.Session
+    - Alpaca.Streaming.WebSocket
+    - Alpaca.Streaming.Events
+    - Alpaca.Streaming.News
+    - Alpaca.Streaming.Options
+  dependencies:
+    - base >= 4.20 && < 4.21
+    - aeson >= 2.2 && < 2.3
+    - binary >= 0.8.9 && < 0.9
+    - bytestring >= 0.12 && < 0.13
+    - containers >= 0.7 && < 0.8
+    - msgpack >= 1.0.1 && < 1.1
+    - network-uri >= 2.6.4 && < 2.7
+    - scientific >= 0.3.10 && < 0.4
+    - text >= 2.1 && < 2.2
+    - time >= 1.12 && < 1.13
+    - vector >= 0.13 && < 0.14
+  ghc-options: -Wall
+tests:
+  alpaca-market-data-api-test:
+    main: Spec.hs
+    source-dirs: test
+    other-modules:
+      - SharedSpec
+      - MarketDataSpec
+      - BasicSpec
+      - EventContractsSpec
+      - CorporateActionsSpec
+      - StockSpec
+      - StreamingSpec
+      - SessionSpec
+      - EventsSpec
+      - NewsStreamSpec
+      - OptionStreamSpec
+      - WebSocketSpec
+    dependencies:
+      - base >= 4.20 && < 4.21
+      - alpaca-market-data-api
+      - aeson >= 2.2 && < 2.3
+      - bytestring >= 0.12 && < 0.13
+      - containers >= 0.7 && < 0.8
+      - hspec >= 2.11 && < 2.12
+      - QuickCheck >= 2.15 && < 2.16
+      - msgpack >= 1.0 && < 1.1
+      - scientific >= 0.3.10 && < 0.4
+      - text >= 2.1 && < 2.2
+      - time >= 1.12 && < 1.13
+      - vector >= 0.13 && < 0.14
+    ghc-options: -Wall
+  alpaca-market-data-api-live:
+    main: Main.hs
+    source-dirs: integration
+    dependencies:
+      - aeson >= 2.2 && < 2.3
+      - base >= 4.20 && < 4.21
+      - alpaca-market-data-api
+      - bytestring >= 0.12 && < 0.13
+      - containers >= 0.7 && < 0.8
+      - hspec >= 2.11 && < 2.12
+      - http-client >= 0.7 && < 0.8
+      - http-client-tls >= 0.3 && < 0.4
+      - http-types >= 0.12 && < 0.13
+      - text >= 2.1 && < 2.2
+      - time >= 1.12 && < 1.13
+    ghc-options: -Wall
+    when:
+      - condition: "!flag(live-integration)"
+        buildable: false

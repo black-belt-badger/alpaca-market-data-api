@@ -1,0 +1,261 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+-- | Pure, message-authenticated Basic sessions. Drive one session per
+-- connection. Use 'streamUrl' with 'Production' and send 'contentType'
+-- in the handshake. The caller supplies complete, reassembled messages,
+-- elapsed seconds since connection, credentials and all transport policy.
+module Alpaca.Streaming.WebSocket
+  ( BasicSession, newSession, sessionPhase, subscriptions, updateRejection, converged
+  , contentType, Frame (..), authenticate, setSubscriptions, nextSubscription
+  , receiveFrame, disconnect
+  , SessionEvent (..), Delivery (..), Payload (..)
+  ) where
+
+import Control.Monad (unless, when)
+import Data.Aeson (Value, encode)
+import Data.Bifunctor (first)
+import Data.ByteString (ByteString)
+import qualified Data.ByteString.Lazy as Lazy
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Map
+import Data.Set (Set)
+import qualified Data.Set as Set
+import Data.Text (Text)
+import Data.Time (NominalDiffTime)
+
+import Alpaca.Streaming.Events
+import Alpaca.Streaming.MarketData
+import Alpaca.Streaming.News
+import Alpaca.Streaming.Options
+import Alpaca.Streaming.Session
+
+-- | Message payloads, excluding WebSocket headers. Outbound authentication
+-- frames contain secrets, so there is deliberately no 'Show' instance.
+data Frame = JsonFrame ByteString | MessagePackFrame ByteString
+
+-- | HTTP handshake header for the encoding selected by this session.
+contentType :: StreamFeed -> (Text, Text)
+contentType feed = ("Content-Type", case streamEncoding feed of
+  JsonOrMsgPack -> "application/json"
+  MsgPackOnly -> "application/msgpack")
+
+-- | The parsed value beside a payload in 'DataEvent' retains extra fields.
+data Payload
+  = Market MarketPayload
+  | Article StreamingNews
+  | OptionTradeData OptionTrade
+  | OptionQuoteData OptionQuote
+  deriving (Eq, Show)
+
+-- | Compare against the last full acknowledgement, even during an update.
+-- Automatic stock trade events match the trades subscription.
+data Delivery = Matched | Unsolicited deriving (Eq, Show)
+
+-- | Only 'DataEvent' with 'Matched' represents known, subscribed data.
+-- Acknowledgement establishes the active set, which can still differ from
+-- intent if the caller changed it while a command was in flight.
+data SessionEvent
+  = Connected
+  | Authenticated
+  | Acknowledged
+  | UpdateRejected ProtocolProblem
+  | SessionFailed ProtocolProblem
+  | PossibleGap
+  | DataEvent Delivery Payload Value
+  | UnknownEvent Text Value
+  deriving (Eq, Show)
+
+data Pending
+  = Idle
+  | Authenticating
+  | Updating (Map StreamChannel (Set Text))
+  deriving (Eq, Show)
+
+-- | No credentials, diagnostic text, timers or socket handles are retained.
+data BasicSession = Session SessionPhase Pending SubscriptionState (Maybe ProtocolProblem)
+  deriving (Eq, Show)
+
+-- | Current handshake phase, including terminal provider failures.
+sessionPhase :: BasicSession -> SessionPhase
+sessionPhase (Session phase _ _ _) = phase
+
+-- | Both the latest intent and the last confirmed full snapshot.
+subscriptions :: BasicSession -> SubscriptionState
+subscriptions (Session _ _ state _) = state
+
+-- | A refused change stays blocked across connections until the caller
+-- explicitly replaces or confirms intent with 'setSubscriptions'.
+updateRejection :: BasicSession -> Maybe ProtocolProblem
+updateRejection (Session _ _ _ reason) = reason
+
+-- | Ready, with no pending command or rejection and exact agreement.
+converged :: BasicSession -> Bool
+converged (Session SessionReady Idle state Nothing) = subscriptionsConverged state
+converged _ = False
+
+-- | Start at 'AwaitingWelcome'. Restricted feeds are available only
+-- through the plan-independent low-level builders.
+newSession :: StreamFeed -> [(StreamChannel, [Text])] -> Either Text BasicSession
+newSession feed channels = do
+  unless (feed == StreamTest || feed `elem` basicProductionFeeds) $
+    Left "not a Basic stream"
+  state <- newSubscriptionState feed channels
+  checkLimits state
+  pure (Session AwaitingWelcome Idle state Nothing)
+
+checkLimits :: SubscriptionState -> Either Text ()
+checkLimits state
+  | isStockStream feed && (Set.member "*" symbols || Set.size symbols > 30) =
+      Left "Basic stocks allow 30 distinct explicit symbols across channels"
+  | feed == OptionIndicative && maybe False ((> 200) . Set.size) (Map.lookup Quotes target) =
+      Left "Basic options allow 200 quotes"
+  | feed == StreamTest && any (/= "FAKEPACA") symbols =
+      Left "the test stream uses FAKEPACA"
+  | otherwise = Right ()
+  where
+    feed = subscriptionFeed state
+    target = desiredSubscriptions state
+    symbols = Set.unions (Map.elems target)
+
+-- | Replace all intent. An empty list clears it. An explicit decision
+-- here releases a rejected update. A pending command still needs its own
+-- acknowledgement before any subsequent command can be sent.
+setSubscriptions :: [(StreamChannel, [Text])] -> BasicSession -> Either Text BasicSession
+setSubscriptions channels (Session phase pending state _) = do
+  updated <- setDesiredSubscriptions channels state
+  checkLimits updated
+  pure (Session phase pending updated Nothing)
+
+-- | After 'Connected', issue exactly one sensitive frame. Discard its
+-- bytes after sending. The caller must enforce 'authenticationDeadline'
+-- also when no messages arrive.
+authenticate :: NominalDiffTime -> Text -> Text -> BasicSession -> Either Text (BasicSession, Frame)
+authenticate elapsed key secret (Session AwaitingAuthentication Idle state held) = do
+  when (elapsed < 0 || elapsed >= authenticationDeadline) $ Left "outside authentication window"
+  frame <- case streamEncoding (subscriptionFeed state) of
+    MsgPackOnly -> MessagePackFrame <$> optionAuthFrame key secret
+    JsonOrMsgPack -> JsonFrame . encodeAuthentication <$> mkAuthentication key secret
+  pure (Session AwaitingAuthentication Authenticating state held, frame)
+authenticate _ _ _ _ = Left "authentication is not due"
+
+-- | Issue at most one delta. Nothing is due while waiting for welcome,
+-- authentication, a snapshot or a decision after rejection. If a write
+-- fails, call 'disconnect' before using a new connection.
+nextSubscription :: BasicSession -> Either Text (Maybe (BasicSession, Frame))
+nextSubscription (Session SessionReady Idle state Nothing) = case pendingSubscriptionChanges state of
+  [] -> Right Nothing
+  (action, changes) : _ -> do
+    let feed = subscriptionFeed state
+        target = desiredSubscriptions state
+        expected = case action of
+          Subscribe -> target
+          Unsubscribe -> Map.filter (not . Set.null) $
+            Map.intersectionWith Set.intersection (activeSubscriptions state) target
+    frame <- case streamEncoding feed of
+      MsgPackOnly -> MessagePackFrame <$> optionSubscriptionFrame feed action changes
+      JsonOrMsgPack -> JsonFrame . Lazy.toStrict . encode <$> subscriptionMessage feed action changes
+    pure (Just (Session SessionReady (Updating expected) state Nothing, frame))
+nextSubscription _ = Right Nothing
+
+-- | Clear the snapshot and pending command, preserving intent and any
+-- unresolved refusal. Surface a gap even without a slow-reader warning.
+-- A new socket needs its own welcome and authentication. No automatic retries.
+disconnect :: BasicSession -> (BasicSession, SessionEvent)
+disconnect (Session _ _ state held) =
+  (Session AwaitingWelcome Idle (resetOnDisconnect state) held, PossibleGap)
+
+-- | Process one nonempty data batch or a single control. Provider refusals
+-- are typed events. A malformed or out-of-order frame fails atomically.
+-- Treat 'Left' as a protocol failure and discard the connection.
+receiveFrame :: NominalDiffTime -> Frame -> BasicSession
+             -> Either Text (BasicSession, [SessionEvent])
+receiveFrame elapsed frame session@(Session phase pending state held)
+  | elapsed < 0 = Left "negative connection age"
+  | SessionRejected _ <- phase = Left "session already failed"
+  | otherwise = do
+      batch <- first (const "invalid stream message or encoding") $
+        decodeBatch (subscriptionFeed state) frame
+      case batch of
+        -- A late refusal still tells the caller why it must not retry.
+        [Control failure@(StreamError _ _)] -> advance failure
+        _ | authenticationTimedOut elapsed phase -> failed AuthenticationTimeout
+        [] -> Left "empty stream batch"
+        [Control control] -> advance control
+        _ | phase == SessionReady -> do
+              events <- traverse (deliver state) batch
+              pure (session, events)
+          | otherwise -> Left "expected authentication control"
+  where
+    failed problem = Right (Session (SessionRejected problem) Idle state held, [SessionFailed problem])
+    advance (StreamError code _) = case pending of
+      Updating _ | code `elem` [400,405,410,413,414] ->
+        let problem = classifyProtocolError code
+        in Right (Session SessionReady Idle state (Just problem), [UpdateRejected problem])
+      _ -> failed (classifyProtocolError code)
+    advance ack@(StreamSubscription _) = case pending of
+      Updating expected -> do
+        confirmed <- applySubscriptionAcknowledgment ack state
+        unless (activeSubscriptions confirmed == expected) $ Left "subscription snapshot mismatch"
+        pure (Session SessionReady Idle confirmed Nothing, [Acknowledged])
+      _ -> Left "unexpected subscription snapshot"
+    advance message = do
+      next <- advanceSession phase message
+      case (next, pending) of
+        (AwaitingAuthentication, Idle) -> Right (Session next Idle state held, [Connected])
+        (SessionReady, Authenticating) -> Right (Session next Idle state held, [Authenticated])
+        _ -> Left "unexpected authentication control"
+
+data Incoming = Control StreamMessage | Known Payload Value | Future Text Value
+
+decodeBatch :: StreamFeed -> Frame -> Either String [Incoming]
+decodeBatch feed (MessagePackFrame bytes) = map option <$> decodeOptionFrame feed bytes
+  where
+    option (OptionControl control) = Control control
+    option (OptionUnknown tag raw) = Future tag raw
+    option (OptionTradeEvent trade raw) = Known (OptionTradeData trade) raw
+    option (OptionQuoteEvent quote raw) = Known (OptionQuoteData quote) raw
+decodeBatch StreamNews (JsonFrame bytes) = map news <$> decodeNewsFrame bytes
+  where
+    news (NewsControl control) = Control control
+    news (UnknownNewsEvent tag raw) = Future tag raw
+    news (NewsArticleEvent article raw) = Known (Article article) raw
+decodeBatch feed (JsonFrame bytes) = map market <$> decodeTypedFrame feed bytes
+  where
+    market (MarketControl control) = Control control
+    market (UnknownMarketEvent tag raw) = Future tag raw
+    market (MarketDataEvent payload raw) = Known (Market payload) raw
+
+deliver :: SubscriptionState -> Incoming -> Either Text SessionEvent
+deliver _ (Control _) = Left "control must be alone"
+deliver _ (Future tag raw) = Right (UnknownEvent tag raw)
+deliver state (Known payload raw) = Right (DataEvent delivery payload raw)
+  where
+    (channel, symbols) = selection payload
+    active = Map.findWithDefault Set.empty (channelText channel) (acknowledgedSubscriptions state)
+    delivery
+      | Set.member "*" active || any (`Set.member` active) symbols = Matched
+      | otherwise = Unsolicited
+
+selection :: Payload -> (StreamChannel, [Text])
+selection (Article article) = (News, streamingNewsSymbols article)
+selection (OptionTradeData trade) = (Trades, [optionTradeSymbol trade])
+selection (OptionQuoteData quote) = (Quotes, [optionQuoteSymbol quote])
+selection (Market payload) = case payload of
+  StockTradeEvent trade -> (Trades, [stockTradeSymbol trade])
+  CryptoTradeEvent trade -> (Trades, [cryptoTradeSymbol trade])
+  KalshiTradeEvent trade -> (Trades, [kalshiTradeSymbol trade])
+  StockCorrectionEvent correction -> (Trades, [correctionSymbol correction])
+  StockCancelErrorEvent cancel -> (Trades, [cancelSymbol cancel])
+  StockQuoteEvent quote -> (Quotes, [stockQuoteSymbol quote])
+  CryptoQuoteEvent quote -> (Quotes, [cryptoQuoteSymbol quote])
+  KalshiQuoteEvent quote -> (Quotes, [kalshiQuoteSymbol quote])
+  StockBarEvent kind bar -> (barChannel kind, [barSymbol bar])
+  CryptoBarEvent kind bar -> (barChannel kind, [barSymbol bar])
+  StockStatusEvent status -> (Statuses, [statusSymbol status])
+  StockLuldEvent luld -> (Lulds, [luldSymbol luld])
+  StockImbalanceEvent imbalance -> (Imbalances, [imbalanceSymbol imbalance])
+  CryptoOrderbookEvent book -> (Orderbooks, [orderbookSymbol book])
+  where
+    barChannel MinuteBar = Bars
+    barChannel DailyBar = DailyBars
+    barChannel UpdatedBar = UpdatedBars

@@ -1,0 +1,201 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+-- | Corporate action mutations on the HTTPS streaming service. Supply
+-- authentication and transport separately. Start with 'liveActions', then
+-- use 'subscribeToCorporateActionsEventsSSE' and 'openActionStream'.
+-- Pass chunks to 'feedSSE', decode each t'SSERecord' with 'decodeActionRecord'
+-- and call 'finishSSE' on disconnect.
+module Alpaca.Streaming.CorporateActions
+  ( -- * Connection and inclusive replay
+    Subscription (..), liveActions, Replay (..), StreamRequest (..)
+  , subscribeToCorporateActionsEventsSSE, openActionStream, resumeSubscription
+  , EventId, parseEventId, eventIdText, eventTypeText
+    -- * Mutations
+  , ActionEvent (..), Mutation (..), EventRegion (..), decodeActionRecord, processEvent
+    -- * Incremental framing
+  , SSEDecoder, SSERecord (..), SSEError (..), feedSSE, finishSSE, retryMilliseconds
+  ) where
+
+import Control.Monad (unless, when)
+import Data.Aeson (FromJSON (..), Value (Array), eitherDecodeStrict', withObject, withText, (.:))
+import Data.Aeson.Types (parseEither)
+import Data.Bifunctor (first)
+import Data.Text (Text)
+import qualified Data.Text as Text
+import qualified Data.Text.Encoding as UTF8
+import Data.Time (UTCTime)
+import Data.Time.Clock.POSIX (utcTimeToPOSIXSeconds)
+import Alpaca.Decimal (Decimal)
+import Alpaca.Endpoint (Method (GET))
+import Alpaca.MarketData.Common (MarketServer (..))
+import Alpaca.MarketData.CorporateActions.Types
+import Alpaca.MarketData.Internal (csv, optional)
+import Alpaca.MarketData.Time (articleTime, timeText)
+import Alpaca.Streaming.SSE
+
+-- | Unique emission ULID. Lexical order is emission order. Updates and
+-- deletions of one action have distinct event IDs.
+newtype EventId = EventId Text deriving (Eq, Ord, Show)
+
+-- | Canonical uppercase wire spelling, also suitable for Last-Event-Id.
+eventIdText :: EventId -> Text
+eventIdText (EventId value) = value
+
+alphabet :: Text
+alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+-- | Validate the 26-character Crockford Base32 ULID including its high bits.
+parseEventId :: Text -> Either Text EventId
+parseEventId value
+  | Text.length value == 26 && Text.head value <= '7'
+    && Text.all (`Text.elem` alphabet) value = Right (EventId value)
+  | otherwise = Left "invalid event ULID"
+
+instance FromJSON EventId where
+  parseJSON = withText "EventId" $ either (fail . Text.unpack) pure . parseEventId
+
+-- The first ten characters encode Unix milliseconds. The constructor is private.
+milliseconds :: EventId -> Integer
+milliseconds = Text.foldl' step 0 . Text.take 10 . eventIdText
+  where step n c = n * 32 + fromIntegral (Text.length (Text.takeWhile (/= c) alphabet))
+
+-- | Without a starting point only new events arrive. Each optional upper
+-- bound requires the matching kind of lower bound. Both ends are inclusive.
+data Replay
+  = Live
+  | Since UTCTime (Maybe UTCTime)
+  | SinceId EventId (Maybe EventId)
+  deriving (Eq, Show)
+
+-- | Type and region filters apply throughout replay and live delivery.
+-- A reconnect header can start a replay by itself or override @since_id@.
+data Subscription = Subscription
+  { streamTypes :: [ActionType]
+  , streamRegion :: Maybe Region
+  , streamReplay :: Replay
+  , lastEventId :: Maybe EventId
+  } deriving (Eq, Show)
+
+-- | All types and regions, live only.
+liveActions :: Subscription
+liveActions = Subscription [] Nothing Live Nothing
+
+-- | Bodyless HTTPS request with an absolute URL, raw query pairs and
+-- non-credential headers. The transport URL-encodes each query value once.
+data StreamRequest = StreamRequest
+  { streamMethod :: Method
+  , streamUrl :: Text
+  , streamQuery :: [(Text, Text)]
+  , streamHeaders :: [(Text, Text)]
+  } deriving (Eq, Show)
+
+-- | Describe the SSE GET. Supply the current UTC time to reject future
+-- upper bounds, including the millisecond timestamp encoded in @until_id@.
+-- The service specifies header precedence for ID replay only. Mixing a
+-- timestamp and reconnect header is rejected as ambiguous.
+subscribeToCorporateActionsEventsSSE :: MarketServer -> UTCTime -> Subscription
+                                   -> Either Text StreamRequest
+subscribeToCorporateActionsEventsSSE server now sub = do
+  let header = lastEventId sub
+      origin = case server of
+        MarketProduction -> "https://stream.data.alpaca.markets"
+        MarketSandbox -> "https://stream.data.sandbox.alpaca.markets"
+  bounds <- case streamReplay sub of
+    Live -> pure []
+    Since start end -> do
+      when (header /= Nothing) $ Left "choose either timestamp or ID replay"
+      lower <- timeText start
+      upper <- traverse timeText end
+      when (maybe False (\t -> t < start || t > now) end) $ Left "invalid until"
+      pure $ ("since",lower) : optional "until" upper
+    SinceId start end -> do
+      let effective = maybe start id header
+          nowMillis = floor (utcTimeToPOSIXSeconds now * 1000)
+      when (maybe False (\i -> i < effective || milliseconds i > nowMillis) end) $
+        Left "invalid until_id"
+      pure $ ("since_id", eventIdText start) : optional "until_id" (eventIdText <$> end)
+  pure StreamRequest
+    { streamMethod = GET
+    , streamUrl = origin <> "/v1beta1/events/corporate-actions"
+    , streamQuery = csv "type" eventTypeText (streamTypes sub)
+        ++ optional "region" (regionText <$> streamRegion sub) ++ bounds
+    , streamHeaders = ("Accept","text/event-stream") :
+        optional "Last-Event-Id" (eventIdText <$> header)
+    }
+
+-- | Start framing only after HTTP 200 and a text/event-stream media type.
+-- Supply the response status and Content-Type header, including any parameters.
+openActionStream :: Int -> Text -> Either Text SSEDecoder
+openActionStream status contentType = do
+  unless (status == 200) $ Left "expected HTTP 200 for action stream"
+  unless (Text.toLower (Text.strip (Text.takeWhile (/= ';') contentType)) == "text/event-stream") $
+    Left "expected text/event-stream"
+  pure newSSEDecoder
+
+-- | Reconnect using the last successfully processed ID. For a bounded
+-- timestamp window, repeat the original window to keep its required @since@
+-- and @until@ together. In both cases use 'processEvent' to skip overlap.
+resumeSubscription :: EventId -> Subscription -> Subscription
+resumeSubscription checkpoint sub = case streamReplay sub of
+  Since _ (Just _) -> sub
+  Since _ Nothing -> sub { streamReplay = Live, lastEventId = Just checkpoint }
+  _ -> sub { lastEventId = Just checkpoint }
+
+-- | Operation on the underlying corporate action.
+data Mutation = Insert | Update | Delete deriving (Eq, Show)
+instance FromJSON Mutation where
+  parseJSON = withText "Mutation" $ \x -> case x of
+    "insert" -> pure Insert
+    "update" -> pure Update
+    "delete" -> pure Delete
+    _ -> fail "unknown corporate action mutation"
+
+-- | Unlike the region filter, an emitted event always has one specific region.
+data EventRegion = EventUS | EventNonUS deriving (Eq, Show)
+instance FromJSON EventRegion where
+  parseJSON = withText "EventRegion" $ \x -> case x of
+    "us" -> pure EventUS
+    "non_us" -> pure EventNonUS
+    _ -> fail "invalid event region"
+
+-- | A single emission, with exact decimal strings in the payload. Unknown
+-- discriminators and malformed known variants fail without advancing a cursor.
+data ActionEvent = ActionEvent
+  { eventId :: EventId
+  , emittedAt :: UTCTime
+  , mutation :: Mutation
+  , eventRegion :: EventRegion
+  , eventType :: ActionType
+  , eventAction :: CorporateAction Decimal
+  } deriving (Eq, Show)
+
+instance FromJSON ActionEvent where
+  parseJSON = withObject "ActionEvent" $ \o -> do
+    tag <- o .: "event_type"
+    kind <- maybe (fail "unknown corporate action event_type") pure $
+      lookup tag [(eventTypeText k,k) | k <- [minBound..maxBound]]
+    ActionEvent <$> o .: "event_id" <*> articleTime "at" o <*> o .: "action"
+      <*> o .: "region" <*> pure kind <*> (o .: "ca" >>= parseStreamAction kind)
+
+-- | Decode one framed JSON object or an ordered array as in the specification.
+-- A malformed element fails the whole record. Never use an SSE @id:@ line
+-- in place of the JSON @event_id@.
+decodeActionRecord :: SSERecord -> Either Text [ActionEvent]
+decodeActionRecord record = first Text.pack $ do
+  value <- eitherDecodeStrict' (UTF8.encodeUtf8 (sseData record))
+  case value of
+    Array _ -> parseEither parseJSON value
+    _ -> pure <$> parseEither parseJSON value
+
+-- | Process one event from an ordered stream. Supply the previous successful
+-- checkpoint and state (initially @Nothing@ and your initial state). Skip
+-- inclusive duplicates and older emissions. Only a successful handler yields
+-- a new checkpoint. Persist it with the result before processing the next
+-- event, including within a batch. Keep checkpoints scoped to one selection.
+processEvent :: (s -> ActionEvent -> Either e s) -> (Maybe EventId, s) -> ActionEvent
+             -> Either e (Maybe EventId, s)
+processEvent handle current@(checkpoint, state) event
+  | maybe False (>= eventId event) checkpoint = Right current
+  | otherwise = do
+      updated <- handle state event
+      pure (Just (eventId event), updated)

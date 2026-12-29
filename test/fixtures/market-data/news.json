@@ -1,0 +1,14 @@
+{
+  "news": [
+    {
+      "id": 81000063, "headline": "Kite lab adds a second wind tunnel",
+      "source": "paper-kites", "author": "Lab desk",
+      "created_at": "2032-04-06T17:01:00Z", "updated_at": "2032-04-06T17:02:05Z",
+      "summary": "The new rig tests folding spars.",
+      "content": "<p>Drop-in trials start on Thursday.</p>",
+      "images": [{"size":"thumb","url":"https://kites.invalid/rig.png"}],
+      "symbols": ["ZKLT"], "url": null
+    }
+  ],
+  "next_page_token": "desk+73/2="
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "T": "subscription",
+    "bars": ["*"],
+    "quotes": ["RZVD", "YQTR"],
+    "trades": ["ZKLT"],
+    "dailyBars": [], "updatedBars": [], "lulds": [], "statuses": [],
+    "cancelErrors": ["ZKLT"], "corrections": ["ZKLT"]
+  }
+]
