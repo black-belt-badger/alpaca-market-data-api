@@ -74,7 +74,7 @@ mismatched request, response or session transition.
 - `Alpaca.Endpoint`, `Alpaca.Models` and `Alpaca.Decimal` supply shared endpoint,
   error, pagination and decimal helpers.
 
-This independent package covers the documented US Market Data baseline. See the
+This independent package covers the frozen US Basic operation inventory. See the
 [fixture record](#packaged-guides) for the scope of offline replay and its limits.
 
 ## Verify the package
