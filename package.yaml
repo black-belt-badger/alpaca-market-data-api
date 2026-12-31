@@ -36,6 +36,10 @@ extra-doc-files:
   - test/StockSpec.hs
   - integration/Main.hs
 extra-source-files:
+  - .python-guard.jsonl
+  - stack-python-guard.yaml
+  - stack-python-guard.yaml.lock
+  - scripts/check-python.sh
   - scripts/check-external-consumer.sh
   - stack.yaml
   - stack.yaml.lock
