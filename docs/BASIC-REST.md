@@ -140,7 +140,7 @@ indicative option data, symbol-filtered news and stock screeners.
 [Restricted access](BASIC-ACCESS.md#restricted-access)
 is separate. These offline tests make no new availability claims.
 The optional broker header `End-User-Id` is outside retail Basic.
-The [Client Basic REST guide](https://hackage.haskell.org/package/alpaca-market-data-client-0.1.0.0/src/docs/BASIC-REST.md) maps these operations
+The [Client Basic REST guide](https://hackage.haskell.org/package/alpaca-market-data-client-0.1.0.1/src/docs/BASIC-REST.md) maps these operations
 to `fetchBasic` for HTTP and `replayBasic` for offline replies.
 
 Use the [package checks](../README.md#verify-the-package). Each operation ID

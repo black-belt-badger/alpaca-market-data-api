@@ -116,7 +116,7 @@ The [US Market Data OpenAPI](https://docs.alpaca.markets/openapi/market-data-api
 It matches the reference and the 18 v2 stock operations above. The
 optional partner reporting header `End-User-Id` falls outside retail
 Basic. International v3 and other asset families are separate contracts.
-The [Client stock guide](https://hackage.haskell.org/package/alpaca-market-data-client-0.1.0.0/src/docs/US-STOCKS.md) maps all 18 operations
+The [Client stock guide](https://hackage.haskell.org/package/alpaca-market-data-client-0.1.0.1/src/docs/US-STOCKS.md) maps all 18 operations
 to `fetchStock` for HTTP and `replayStock` for offline replies. The
 `fetchBars` convenience function still covers multi-symbol stock bars.
 

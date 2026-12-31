@@ -142,7 +142,7 @@ The [US Market Data OpenAPI](https://docs.alpaca.markets/openapi/market-data-api
 The [27 December Basic audit](BASIC-ACCESS.md#baseline-availability-checks)
 recorded HTTP 200 on the listed production REST selections and a
 successful SSE handshake. Live payload framing, replay retention and
-sandbox access remain unverified. The [Client events guide](https://hackage.haskell.org/package/alpaca-market-data-client-0.1.0.0/src/docs/EVENTS.md)
+sandbox access remain unverified. The [Client events guide](https://hackage.haskell.org/package/alpaca-market-data-client-0.1.0.1/src/docs/EVENTS.md)
 shows how to execute the REST operations with `fetchEvent` and open
 corporate-actions SSE with `streamCorporateActions`.
 

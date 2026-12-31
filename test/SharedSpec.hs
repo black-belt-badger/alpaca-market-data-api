@@ -55,6 +55,13 @@ spec = do
         `shouldBe` Right (BarsPage (SymbolPage Map.empty Nothing))
     it "rejects malformed responses" $
       decodeResponse endpoint "{\"bars\":42,\"next_page_token\":null}" `shouldSatisfy` isLeft
+    it "rejects conflicting pagination fields in either order" $ do
+      let first = "{\"bars\":{},\"next_page_token\":null,\"next_page_token\":\"page\"}"
+          second = "{\"bars\":{},\"next_page_token\":\"page\",\"next_page_token\":null}"
+      mapM_ (\body -> do
+        decodeResponse endpoint body `shouldBe` Left "duplicate JSON object key"
+        decodeHttpResponse endpoint 200 body `shouldBe` Left (InvalidJson "duplicate JSON object key"))
+        [first, second]
     it "checks HTTP status and content contracts" $ do
       let noContent = endpoint { endpointResponse = EmptyResponse 204 () }
           multi = endpoint { endpointResponse = JsonResponse 207 } :: Endpoint () [Int]

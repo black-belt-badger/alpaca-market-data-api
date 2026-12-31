@@ -1,6 +1,10 @@
 # Changes
 
-## 0.1.0.0 (unreleased)
+## 0.1.0.1
+
+Reject duplicate JSON object keys in REST and corporate-action SSE responses before decoding cursors or event IDs.
+
+## 0.1.0.0
 
 Initial standalone distribution of `alpaca-market-data-api`. Existing
 Market Data and streaming imports are unchanged. Includes pure shared

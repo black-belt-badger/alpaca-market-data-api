@@ -74,8 +74,8 @@ mismatched request, response or session transition.
 - `Alpaca.Endpoint`, `Alpaca.Models` and `Alpaca.Decimal` supply shared endpoint,
   error, pagination and decimal helpers.
 
-This independent pre-release package covers selected operations. See the
-[fixture record](#packaged-guides) for the scope of offline replay.
+This independent package covers the frozen US Basic operation inventory. See the
+[fixture record](#packaged-guides) for the scope of offline replay and its limits.
 
 ## Verify the package
 
@@ -140,6 +140,6 @@ against the empty policy in `.python-guard.jsonl`. From a clean checkout, set
 ```sh
 cabal sdist --output-directory "$OUT/cabal"
 stack --system-ghc --no-install-ghc --lock-file=error-on-write sdist . --tar-dir "$OUT/stack"
-archive=alpaca-market-data-api-0.1.0.0.tar.gz
+archive=alpaca-market-data-api-0.1.0.1.tar.gz
 bash scripts/check-python.sh "$BASE" "$OUT/cabal/$archive" "$OUT/stack/$archive"
 ```

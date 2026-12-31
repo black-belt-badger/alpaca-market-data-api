@@ -4,10 +4,11 @@ module Alpaca.Endpoint
   , ResponseError (..), encodedBody, decodeResponse, decodeHttpResponse
   ) where
 
-import Data.Aeson (FromJSON, ToJSON, eitherDecodeStrict', encode)
+import Data.Aeson (FromJSON, ToJSON, encode)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as LBS
 import Data.Text (Text)
+import Alpaca.Json (decodeUniqueJson)
 import Alpaca.Models (ApiError)
 
 data Method = GET | POST | PUT | PATCH | DELETE deriving (Eq, Show)
@@ -40,7 +41,7 @@ encodedBody endpoint = case endpointBody endpoint of
 -- | Raw JSON parsing without HTTP status checks, for fixtures and pure callers.
 decodeResponse :: FromJSON response
                => Endpoint request response -> BS.ByteString -> Either String response
-decodeResponse _ = eitherDecodeStrict'
+decodeResponse _ = decodeUniqueJson
 
 -- | The caller still owns transport, headers and URL encoding. Never interpret
 -- non-success statuses as a successful response, even when the payload is JSON.
@@ -50,8 +51,8 @@ decodeHttpResponse :: FromJSON response
 decodeHttpResponse endpoint status body =
   case endpointResponse endpoint of
     JsonResponse expected
-      | status == expected -> either (Left . InvalidJson) Right (eitherDecodeStrict' body)
+      | status == expected -> either (Left . InvalidJson) Right (decodeUniqueJson body)
     EmptyResponse expected value
       | status == expected ->
           if BS.null body then Right value else Left UnexpectedBody
-    _ -> Left (UnexpectedStatus status (either (const Nothing) Just (eitherDecodeStrict' body)))
+    _ -> Left (UnexpectedStatus status (either (const Nothing) Just (decodeUniqueJson body)))
