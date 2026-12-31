@@ -9,6 +9,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d
         with:
           ghc-version: '9.10.3'
@@ -24,12 +25,21 @@ jobs:
           --flag alpaca-market-data-api:live-integration
           --test-arguments=--safety-only --ghc-options=-Werror
       - run: stack haddock --no-haddock-deps
-      - run: stack sdist --test-tarball
+      - run: stack --system-ghc --no-install-ghc --lock-file=error-on-write sdist --test-tarball --tar-dir "$RUNNER_TEMP/stack-sdist"
+      - name: Check the empty Python baseline in Git, Cabal and Stack
+        env:
+          GUARD_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before) || '' }}
+        run: |
+          if [[ -z "$GUARD_BASE" ]]; then
+            GUARD_BASE=$(git rev-parse --verify refs/remotes/origin/main)
+          fi
+          cabal sdist --output-directory "$RUNNER_TEMP/cabal-sdist"
+          archive=alpaca-market-data-api-0.1.0.0.tar.gz
+          bash scripts/check-python.sh "$GUARD_BASE" "$RUNNER_TEMP/cabal-sdist/$archive" "$RUNNER_TEMP/stack-sdist/$archive"
       - run: ./scripts/check-external-consumer.sh
       - name: Verify the documented commands with Cabal archive permissions
         run: |
-          work=$(mktemp -d)
-          cabal sdist --output-directory "$work"
+          work="$RUNNER_TEMP/cabal-sdist"
           tar -xzf "$work"/alpaca-market-data-api-*.tar.gz -C "$work"
           cd "$work"/alpaca-market-data-api-*/
           bash scripts/check-external-consumer.sh

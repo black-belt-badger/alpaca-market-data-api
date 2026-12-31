@@ -130,3 +130,16 @@ The same paths are available in the unpacked source archive.
 - `docs/FIXTURE-PROVENANCE.md`
 - `docs/US-STOCKS.md`
 - `docs/WEBSOCKETS.md`
+
+### Python guard
+
+CI checks the Git index and freshly built Cabal and Stack source distributions
+against the empty policy in `.python-guard.jsonl`. From a clean checkout, set
+`BASE` to the full target commit and `OUT` to a fresh absolute output directory.
+
+```sh
+cabal sdist --output-directory "$OUT/cabal"
+stack --system-ghc --no-install-ghc --lock-file=error-on-write sdist . --tar-dir "$OUT/stack"
+archive=alpaca-market-data-api-0.1.0.0.tar.gz
+bash scripts/check-python.sh "$BASE" "$OUT/cabal/$archive" "$OUT/stack/$archive"
+```
