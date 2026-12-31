@@ -26,10 +26,8 @@ import Data.Aeson
   )
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KeyMap
-import Data.Aeson.Types (Parser, parseEither)
-import Data.Aeson.Decoding (toEitherValue)
-import Data.Aeson.Decoding.ByteString (bsToTokens)
-import Data.Aeson.Decoding.Tokens (Tokens (..), TkArray (..), TkRecord (..))
+import Data.Aeson.Types (Parser)
+import Alpaca.Json (decodeUniqueJson)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as Bytes
 import Data.Char (isControl, isSpace)
@@ -197,11 +195,7 @@ instance FromJSON StreamMessage where
 decodeJsonFrame :: BS.ByteString -> Either String [StreamMessage]
 decodeJsonFrame bytes = do
   checkExponents bytes
-  let tokens = bsToTokens bytes
-  rest <- uniqueKeys tokens
-  if BS.all (`elem` [9,10,13,32]) rest
-    then toEitherValue tokens >>= parseEither parseJSON . fst
-    else Left "trailing bytes after JSON frame"
+  decodeUniqueJson bytes
 
 -- Aeson 2.2 accumulates a JSON exponent into an Int before producing
 -- tokens. Bound the magnitude on the wire so it cannot silently wrap.
@@ -225,23 +219,3 @@ checkExponents = outside
       Nothing -> Right ()
       Just ('"', rest) -> outside rest
       Just (_, rest) -> quoted (BS.drop 1 rest)
-
--- Aeson's Value has already collapsed duplicate keys. Check decoded keys
--- before that conversion so contradictory tags or snapshots cannot pass.
-uniqueKeys :: Tokens k String -> Either String k
-uniqueKeys tokens = case tokens of
-  TkErr e -> Left e
-  TkLit _ k -> Right k
-  TkNumber _ k -> Right k
-  TkText _ k -> Right k
-  TkArrayOpen items -> array items
-  TkRecordOpen fields -> record Set.empty fields
-  where
-    array (TkArrayErr e) = Left e
-    array (TkArrayEnd k) = Right k
-    array (TkItem item) = uniqueKeys item >>= array
-    record _ (TkRecordErr e) = Left e
-    record _ (TkRecordEnd k) = Right k
-    record seen (TkPair key item)
-      | Set.member key seen = Left "duplicate JSON object key"
-      | otherwise = uniqueKeys item >>= record (Set.insert key seen)

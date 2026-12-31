@@ -143,6 +143,9 @@ spec = do
       emitId = valid (parseEventId firstId)
       token = Just (PageToken "go+/=%")
   describe "CorporateActions" $ do
+    it "rejects ambiguous event identities before yielding a checkpoint" $
+      decode ("{\"event_id\":\"99\"," <> Text.drop 1 redemptionEvent)
+        `shouldBe` Left "duplicate JSON object key"
     it "uses the REST origins and omits defaults" $ do
       restBaseUrl MarketProduction `shouldBe` "https://data.alpaca.markets"
       restBaseUrl MarketSandbox `shouldBe` "https://data.sandbox.alpaca.markets"

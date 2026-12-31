@@ -17,7 +17,7 @@ module Alpaca.Streaming.CorporateActions
   ) where
 
 import Control.Monad (unless, when)
-import Data.Aeson (FromJSON (..), Value (Array), eitherDecodeStrict', withObject, withText, (.:))
+import Data.Aeson (FromJSON (..), Value (Array), withObject, withText, (.:))
 import Data.Aeson.Types (parseEither)
 import Data.Bifunctor (first)
 import Data.Text (Text)
@@ -25,6 +25,7 @@ import qualified Data.Text as Text
 import qualified Data.Text.Encoding as UTF8
 import Data.Time (UTCTime)
 import Data.Time.Clock.POSIX (utcTimeToPOSIXSeconds)
+import Alpaca.Json (decodeUniqueJson)
 import Alpaca.Decimal (Decimal)
 import Alpaca.Endpoint (Method (GET))
 import Alpaca.MarketData.Common (MarketServer (..))
@@ -182,7 +183,7 @@ instance FromJSON ActionEvent where
 -- in place of the JSON @event_id@.
 decodeActionRecord :: SSERecord -> Either Text [ActionEvent]
 decodeActionRecord record = first Text.pack $ do
-  value <- eitherDecodeStrict' (UTF8.encodeUtf8 (sseData record))
+  value <- decodeUniqueJson (UTF8.encodeUtf8 (sseData record))
   case value of
     Array _ -> parseEither parseJSON value
     _ -> pure <$> parseEither parseJSON value

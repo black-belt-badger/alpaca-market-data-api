@@ -5,7 +5,7 @@ cabal-version: 2.2
 -- see: https://github.com/sol/hpack
 
 name:           alpaca-market-data-api
-version:        0.1.0.0
+version:        0.1.0.1
 synopsis:       Pure typed contracts for Alpaca Market Data
 description:    Build REST requests, decode paginated responses and replay
                 market data streams in Haskell. Includes stock, crypto, option,
@@ -107,6 +107,7 @@ library
       Alpaca.Streaming.News
       Alpaca.Streaming.Options
   other-modules:
+      Alpaca.Json
       Alpaca.MarketData.Internal
       Alpaca.MarketData.Time
       Alpaca.Streaming.Fields

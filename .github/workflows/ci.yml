@@ -34,7 +34,7 @@ jobs:
             GUARD_BASE=$(git rev-parse --verify refs/remotes/origin/main)
           fi
           cabal sdist --output-directory "$RUNNER_TEMP/cabal-sdist"
-          archive=alpaca-market-data-api-0.1.0.0.tar.gz
+          archive=alpaca-market-data-api-0.1.0.1.tar.gz
           bash scripts/check-python.sh "$GUARD_BASE" "$RUNNER_TEMP/cabal-sdist/$archive" "$RUNNER_TEMP/stack-sdist/$archive"
       - run: ./scripts/check-external-consumer.sh
       - name: Verify the documented commands with Cabal archive permissions
