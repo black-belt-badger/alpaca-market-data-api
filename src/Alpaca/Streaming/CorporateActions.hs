@@ -203,8 +203,10 @@ instance FromJSON EventRegion where
 
 -- | A single emission, with exact decimal strings in the payload. Unknown
 -- discriminators and malformed known variants fail without advancing a cursor.
--- For replay bounds finer than picoseconds, check the original JSON
--- time before decoding. Truncation can hide a small upper-bound overrun.
+-- An event less than a picosecond past an inclusive upper bound can
+-- compare equal to it, even at a whole second. For exact comparisons
+-- check the original JSON time before decoding. The Client callback
+-- receives the already truncated time.
 data ActionEvent
   = -- | One emission with its own identity and a corporate action payload.
     ActionEvent

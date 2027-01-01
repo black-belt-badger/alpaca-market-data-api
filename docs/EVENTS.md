@@ -153,8 +153,9 @@ are `capital_gains_distribution`, `cash_dividend`, `cash_merger`,
    the inclusive `until_id` when supplied. Reject mismatches without moving the checkpoint.
    The Client checks fresh emissions before delivery using typed times.
    Fractions truncate after twelve digits. An emission just beyond an
-   inclusive upper bound can compare equal to it. For finer comparisons,
-   retain and validate the original JSON time before typed decoding.
+   inclusive upper bound can compare equal to it, even at a whole second.
+   For an exact check, validate the original JSON time before decoding.
+   The Client callback receives the truncated time.
    A synchronous callback failure or malformed record returns to the
    caller. Asynchronous cancellation propagates without an action result
    and can interrupt between an external write and a checkpoint update.

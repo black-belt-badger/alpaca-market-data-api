@@ -87,9 +87,17 @@ exclude odd lots and other prints that do not update bar prices.
 Snapshots can omit any of `latestTrade`, `latestQuote`, `minuteBar`,
 `dailyBar` and `prevDailyBar`. The single response also permits `symbol`
 and `currency`. Those two fields are read only on the single route.
-An empty object is valid. The decoder ignores additional fields even
-when all known fields are absent, including object-valued extensions.
-Present known fields must match their schema. Only the history cursor is nullable.
+Within one snapshot, an empty object is valid and extra fields are
+ignored. Recognized fields must match their schema and cannot be null.
+
+On the multi-symbol route the outer object is a bare symbol map.
+The decoder rejects an outer object that parses as a nonempty set
+of snapshot components. This check is a heuristic. Otherwise every
+outer key is treated as a symbol and its value must be an object
+with decodable components. A scalar metadata entry fails. An extra
+wrapper like `{"snapshots":{"AAPL":{}}}` can instead yield an empty
+snapshot under the key `snapshots`. Check the returned keys against
+the request and check which observations are actually present.
 
 Auction dates use a four-digit year. A leap second must fall at the end
 of a UTC month after applying any timezone offset. The pure checks do

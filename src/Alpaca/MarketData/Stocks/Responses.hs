@@ -301,9 +301,12 @@ instance FromJSON StockSnapshot where
     pure snapshot { snapshotSymbol = symbol, snapshotCurrency = currency }
 
 -- | The multi-symbol endpoint returns a bare map, without a snapshots key.
--- The decoder rejects a top level that itself decodes as a nonempty
--- snapshot, such as a valid @minuteBar@ outside a symbol entry. Each
--- symbol entry must independently decode as snapshot components.
+-- The flat-response check is heuristic. It rejects a top level that
+-- parses as nonempty snapshot components, such as a lone valid
+-- @minuteBar@. Otherwise every key is taken as a symbol. Scalar entries
+-- fail, but a wrapper or malformed flat response can decode as entries
+-- without observations because extra fields inside each object are
+-- ignored. Check returned keys and observations against the request.
 newtype StockSnapshots
   = -- | Index stock snapshots by symbol.
     StockSnapshots
