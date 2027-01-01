@@ -47,7 +47,7 @@ data OptionTrade
       { optionTradeSymbol :: Text -- ^ Provider symbol identifying the instrument.
       , optionTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
       , optionTradePrice :: Scientific -- ^ Execution price.
-      , optionTradeSize :: Integer -- ^ Quantity executed in the trade.
+      , optionTradeSize :: Integer -- ^ Quantity executed in contracts.
       , optionTradeExchange :: Text -- ^ Exchange or venue associated with the observation.
       , optionTradeCondition :: Text -- ^ Condition code supplied by the feed.
       }
@@ -66,10 +66,10 @@ data OptionQuote
       , optionQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
       , optionQuoteBidExchange :: Text -- ^ Venue quoting the bid.
       , optionQuoteBidPrice :: Scientific -- ^ Quoted buying price.
-      , optionQuoteBidSize :: Integer -- ^ Quantity available at the bid in feed units.
+      , optionQuoteBidSize :: Integer -- ^ Quantity available at the bid in contracts.
       , optionQuoteAskExchange :: Text -- ^ Venue quoting the ask.
       , optionQuoteAskPrice :: Scientific -- ^ Quoted selling price.
-      , optionQuoteAskSize :: Integer -- ^ Quantity available at the ask in feed units.
+      , optionQuoteAskSize :: Integer -- ^ Quantity available at the ask in contracts.
       , optionQuoteCondition :: Text -- ^ Condition code supplied by the feed.
       }
   deriving (Eq, Show)

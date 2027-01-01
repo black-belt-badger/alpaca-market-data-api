@@ -34,8 +34,10 @@ import Alpaca.MarketData.Internal (csv, optional)
 import Alpaca.MarketData.Time (articleTime, timeText)
 import Alpaca.Streaming.SSE
 
--- | Unique emission ULID. Lexical order is emission order. Updates and
--- deletions of one action have distinct event IDs.
+-- | Emission ULID, separate from the action identifier. Ordering compares
+-- canonical text. Parsing cannot prove emission order within a millisecond.
+-- 'processEvent' assumes increasing IDs for fresh events. An out-of-order
+-- ID at or below the checkpoint will be skipped even if previously unseen.
 newtype EventId = EventId Text deriving (Eq, Ord, Show)
 
 -- | Canonical uppercase wire spelling, also suitable for Last-Event-Id.

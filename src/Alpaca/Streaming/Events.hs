@@ -76,7 +76,7 @@ data StockTrade
       , stockTradeId :: Integer -- ^ Execution identifier assigned by the provider or venue.
       , stockTradeExchange :: Maybe Text -- ^ Exchange or venue associated with the observation.
       , stockTradePrice :: Scientific -- ^ Execution price.
-      , stockTradeSize :: Integer -- ^ Quantity executed in the trade.
+      , stockTradeSize :: Integer -- ^ Quantity executed in shares.
       , stockTradeConditions :: Maybe [Text] -- ^ Condition codes supplied with the observation.
       , stockTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
       , stockTradeTape :: Maybe Text -- ^ Reporting tape code.
@@ -96,7 +96,7 @@ data CryptoTrade
       { cryptoTradeSymbol :: Text -- ^ Provider symbol identifying the instrument.
       , cryptoTradeId :: Integer -- ^ Execution identifier assigned by the provider or venue.
       , cryptoTradePrice :: Scientific -- ^ Execution price.
-      , cryptoTradeSize :: Scientific -- ^ Quantity executed in the trade.
+      , cryptoTradeSize :: Scientific -- ^ Quantity executed in the base asset.
       , cryptoTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
       , cryptoTradeTakerSide :: Maybe Text -- ^ Side that took liquidity.
       }
@@ -107,17 +107,19 @@ instance FromJSON CryptoTrade where
     CryptoTrade <$> eventSymbol o <*> o .: "i" <*> nonNegative o "p"
       <*> nonNegative o "s" <*> timestamp o <*> o .:! "tks"
 
--- | Stock bid and ask, with a venue for each side.
+-- | Stock bid and ask. Each venue can be absent. The stock stream
+-- reference describes sizes in round lots. Preserve the integers as sent.
+-- Do not apply a REST history conversion to this stream.
 data StockQuote
   = -- | Represent both sides of the stock quote.
     StockQuote
       { stockQuoteSymbol :: Text -- ^ Provider symbol identifying the instrument.
       , stockQuoteBidExchange :: Maybe Text -- ^ Venue quoting the bid.
       , stockQuoteBidPrice :: Scientific -- ^ Quoted buying price.
-      , stockQuoteBidSize :: Integer -- ^ Quantity available at the bid in feed units.
+      , stockQuoteBidSize :: Integer -- ^ Quantity available at the bid in round lots.
       , stockQuoteAskExchange :: Maybe Text -- ^ Venue quoting the ask.
       , stockQuoteAskPrice :: Scientific -- ^ Quoted selling price.
-      , stockQuoteAskSize :: Integer -- ^ Quantity available at the ask in feed units.
+      , stockQuoteAskSize :: Integer -- ^ Quantity available at the ask in round lots.
       , stockQuoteConditions :: Maybe [Text] -- ^ Condition codes supplied with the observation.
       , stockQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
       , stockQuoteTape :: Maybe Text -- ^ Reporting tape code.
@@ -136,9 +138,9 @@ data CryptoQuote
     CryptoQuote
       { cryptoQuoteSymbol :: Text -- ^ Provider symbol identifying the instrument.
       , cryptoQuoteBidPrice :: Scientific -- ^ Quoted buying price.
-      , cryptoQuoteBidSize :: Scientific -- ^ Quantity available at the bid in feed units.
+      , cryptoQuoteBidSize :: Scientific -- ^ Quantity available at the bid in the base asset.
       , cryptoQuoteAskPrice :: Scientific -- ^ Quoted selling price.
-      , cryptoQuoteAskSize :: Scientific -- ^ Quantity available at the ask in feed units.
+      , cryptoQuoteAskSize :: Scientific -- ^ Quantity available at the ask in the base asset.
       , cryptoQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
       }
   deriving (Eq, Show)
@@ -167,7 +169,7 @@ data MarketBar
       , barHigh :: Scientific -- ^ Highest price in the interval.
       , barLow :: Scientific -- ^ Lowest price in the interval.
       , barClose :: Scientific -- ^ Last price in the interval.
-      , barVolume :: Scientific -- ^ Traded volume as reported for the instrument.
+      , barVolume :: Scientific -- ^ Volume in shares for stocks or the base asset for crypto.
       , barTradeCount :: Maybe Integer -- ^ Number of reported trades.
       , barVwap :: Maybe Scientific -- ^ Volume-weighted average price for the interval.
       , barTime :: UTCTime -- ^ Start of this bar in UTC.
@@ -191,11 +193,11 @@ data StockCorrection
       { correctionSymbol :: Text -- ^ Provider symbol identifying the instrument.
       , correctionOriginalId :: Integer -- ^ Original trade identifier.
       , correctionOriginalPrice :: Scientific -- ^ Reported price for this instrument.
-      , correctionOriginalSize :: Integer -- ^ Quantity reported for this observation.
+      , correctionOriginalSize :: Integer -- ^ Quantity in shares.
       , correctionOriginalConditions :: [Text] -- ^ Condition codes supplied with the observation.
       , correctionCorrectedId :: Integer -- ^ Revised trade identifier.
       , correctionCorrectedPrice :: Scientific -- ^ Reported price for this instrument.
-      , correctionCorrectedSize :: Integer -- ^ Quantity reported for this observation.
+      , correctionCorrectedSize :: Integer -- ^ Quantity in shares.
       , correctionCorrectedConditions :: [Text] -- ^ Condition codes supplied with the observation.
       , correctionTime :: UTCTime -- ^ UTC timestamp of the observation.
       , correctionExchange :: Maybe Text -- ^ Exchange or venue associated with the observation.
@@ -218,7 +220,7 @@ data StockCancelError
       { cancelSymbol :: Text -- ^ Provider symbol identifying the instrument.
       , cancelTradeId :: Integer -- ^ Execution identifier assigned by the provider or venue.
       , cancelPrice :: Scientific -- ^ Reported price for this instrument.
-      , cancelSize :: Integer -- ^ Quantity reported for this observation.
+      , cancelSize :: Integer -- ^ Quantity in shares.
       , cancelAction :: Text -- ^ Provider code for a canceled or erroneous trade.
       , cancelTime :: UTCTime -- ^ UTC timestamp of the observation.
       , cancelExchange :: Maybe Text -- ^ Exchange or venue associated with the observation.
@@ -288,7 +290,8 @@ instance FromJSON StockImbalance where
     StockImbalance <$> eventSymbol o <*> nonNegative o "p" <*> o .: "z" <*> timestamp o
 
 -- | A contract trade always quotes the YES price, even for a NO taker.
--- Unlike the REST contract, stream prices and sizes are numbers.
+-- Unlike REST, the stream decoder requires a numeric YES price
+-- strictly between zero and one and a positive size in contracts.
 data KalshiTrade
   = -- | Contract execution priced in YES terms.
     KalshiTrade
@@ -296,7 +299,7 @@ data KalshiTrade
       , kalshiTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
       , kalshiTradeExchange :: Exchange -- ^ Exchange or venue associated with the observation.
       , kalshiYesPrice :: Scientific -- ^ Execution price in YES terms.
-      , kalshiTradeSize :: Scientific -- ^ Quantity executed in the trade.
+      , kalshiTradeSize :: Scientific -- ^ Quantity executed in contracts.
       , kalshiTakerSide :: TakerSide -- ^ Side that took liquidity.
       }
   deriving (Eq, Show)
@@ -309,13 +312,14 @@ instance FromJSON KalshiTrade where
     KalshiTrade <$> eventSymbol o <*> timestamp o <*> o .: "x"
       <*> pure price <*> pure size <*> o .: "tks"
 
--- | Both values are zero for an absent order. Never infer an opposite
--- level from this one.
+-- | Stream levels require nonnegative numbers. The price must be
+-- below one. Price and contract size must either both be zero (absent)
+-- or both be positive. Never infer the opposite level.
 data OutcomeLevel
   = -- | Price and quantity for one outcome and side.
     OutcomeLevel
       { outcomePrice :: Scientific -- ^ Reported price for this instrument.
-      , outcomeSize :: Scientific -- ^ Quantity reported for this observation.
+      , outcomeSize :: Scientific -- ^ Quantity in contracts.
       }
   deriving (Eq, Show)
 

@@ -32,7 +32,7 @@ data SSERecord
 -- partial event at EOF.
 data SSEError
   = InvalidUTF8 -- ^ A record contains invalid UTF-8 bytes.
-  | TruncatedSSE -- ^ The stream ended before the record was complete.
+  | TruncatedSSE -- ^ EOF with an unfinished line (even control-only) or undispatched data.
   deriving (Eq, Show)
 
 -- | Opaque connection state. A partial line is retained in reverse chunks
@@ -102,6 +102,8 @@ consume s line
 
 -- | Check EOF after the last chunk. A final CR already ended its line.
 -- Completed comments and control-only lines need no dispatch.
+-- Even a control-only line without a terminator yields 'TruncatedSSE'.
+-- A corrupt record takes precedence and yields 'InvalidUTF8'.
 finishSSE :: SSEDecoder -> Either SSEError ()
 finishSSE s
   | corrupt s = Left InvalidUTF8

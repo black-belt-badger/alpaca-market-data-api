@@ -161,7 +161,9 @@ instance FromJSON (EventLatest EventTrade) where parseJSON = parseLatest "trades
 instance FromJSON (EventLatest EventQuote) where parseJSON = parseLatest "quotes"
 instance FromJSON (EventLatest EventSnapshot) where parseJSON = parseLatest "snapshots"
 
--- | YES prices and fractional volume, carried as exact decimal strings.
+-- | YES prices and fractional contract volume as decimal strings.
+-- The REST decoder accepts prices from zero through one inclusive,
+-- and nonnegative volume. It rejects a leading minus even on zero.
 data EventBar
   = -- | Aggregate YES prices and volume for one interval.
     EventBar
@@ -170,7 +172,7 @@ data EventBar
       , eventHigh :: Decimal -- ^ Highest price in the interval.
       , eventLow :: Decimal -- ^ Lowest price in the interval.
       , eventClose :: Decimal -- ^ Last price in the interval.
-      , eventVolume :: Decimal -- ^ Traded volume as reported for the instrument.
+      , eventVolume :: Decimal -- ^ Volume in contracts.
       , eventTradeCount :: Int64 -- ^ Number of reported trades.
       , eventVwap :: Decimal -- ^ Volume-weighted average price for the interval.
       }
@@ -208,13 +210,15 @@ instance FromJSON TakerSide where
     _ -> fail "unknown outcome"
 
 -- | The trade price is always the YES price, including for a NO taker.
+-- REST accepts a decimal-string price from zero through one inclusive
+-- and a nonnegative contract size, including zero. Neither may have a minus sign.
 data EventTrade
   = -- | A trade priced in YES terms with an independent taker side.
     EventTrade
       { eventTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
       , eventTradeExchange :: Exchange -- ^ Exchange or venue associated with the observation.
       , eventTradePrice :: Decimal -- ^ Execution price in YES terms.
-      , eventTradeSize :: Decimal -- ^ Quantity executed in the trade.
+      , eventTradeSize :: Decimal -- ^ Quantity executed in contracts.
       , eventTakerSide :: TakerSide -- ^ Outcome of the liquidity taker, independent of price convention.
       }
   deriving (Eq, Show)
@@ -222,20 +226,22 @@ instance FromJSON EventTrade where
   parseJSON = withObject "EventTrade" $ \o ->
     EventTrade <$> timestamp o <*> o .: "x" <*> price o "p" <*> size o "s" <*> o .: "tks"
 
--- | Retain all four price/size pairs exactly as received, including zeros.
+-- | REST validates each decimal-string price (zero through one inclusive)
+-- and contract size (nonnegative) separately. Neither may have a minus sign.
+-- Zero price does not require zero size here, unlike the stream decoder.
 data EventQuote
   = -- | Quote both outcomes separately.
     EventQuote
       { eventQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
       , eventQuoteExchange :: Exchange -- ^ Exchange or venue associated with the observation.
       , yesBidPrice :: Decimal -- ^ Quoted buying price.
-      , yesBidSize :: Decimal -- ^ Quantity available at the bid in feed units.
+      , yesBidSize :: Decimal -- ^ Quantity available at the bid in contracts.
       , yesAskPrice :: Decimal -- ^ Quoted selling price.
-      , yesAskSize :: Decimal -- ^ Quantity available at the ask in feed units.
+      , yesAskSize :: Decimal -- ^ Quantity available at the ask in contracts.
       , noBidPrice :: Decimal -- ^ Quoted buying price.
-      , noBidSize :: Decimal -- ^ Quantity available at the bid in feed units.
+      , noBidSize :: Decimal -- ^ Quantity available at the bid in contracts.
       , noAskPrice :: Decimal -- ^ Quoted selling price.
-      , noAskSize :: Decimal -- ^ Quantity available at the ask in feed units.
+      , noAskSize :: Decimal -- ^ Quantity available at the ask in contracts.
       }
   deriving (Eq, Show)
 instance FromJSON EventQuote where

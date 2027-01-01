@@ -35,7 +35,7 @@ data StockBar
       , stockBarHigh :: Scientific -- ^ Highest price in the interval.
       , stockBarLow :: Scientific -- ^ Lowest price in the interval.
       , stockBarClose :: Scientific -- ^ Last price in the interval.
-      , stockBarVolume :: Int64 -- ^ Traded volume as reported for the instrument.
+      , stockBarVolume :: Int64 -- ^ Volume in shares.
       , stockBarTradeCount :: Int64 -- ^ Number of reported trades.
       , stockBarVwap :: Scientific -- ^ Volume-weighted average price for the interval.
       }
@@ -71,7 +71,7 @@ data StockTrade
       , stockTradeId :: Word64 -- ^ Execution identifier assigned by the provider or venue.
       , stockTradeExchange :: Text -- ^ Exchange or venue associated with the observation.
       , stockTradePrice :: Scientific -- ^ Execution price.
-      , stockTradeSize :: Word32 -- ^ Quantity executed in the trade.
+      , stockTradeSize :: Word32 -- ^ Quantity executed in shares.
       , stockTradeConditions :: [Text] -- ^ Condition codes supplied with the observation.
       , stockTradeTape :: Text -- ^ Reporting tape code.
       , stockTradeFacility :: Maybe Char -- ^ Reporting facility. A single space is a valid facility.
@@ -114,7 +114,7 @@ data Auction
       , auctionExchange :: Text -- ^ Exchange or venue associated with the observation.
       , auctionPrice :: Scientific -- ^ Reported price for this instrument.
       , auctionCondition :: Text -- ^ Condition code supplied by the feed.
-      , auctionSize :: Maybe Int64 -- ^ Quantity reported for this observation.
+      , auctionSize :: Maybe Int64 -- ^ Quantity in shares.
       }
   deriving (Eq, Show)
 

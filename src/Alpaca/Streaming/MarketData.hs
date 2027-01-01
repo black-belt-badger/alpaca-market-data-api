@@ -178,8 +178,8 @@ allowedChannels feed = case feed of
 -- fail validation. A wildcard must stand alone in its channel and is
 -- forbidden for option quotes. Invalid requests return 'Left'.
 -- The Basic session separately applies
--- fixed local rules to the full desired set, including the stock symbol
--- and option quote limits. It cannot inspect account quotas or entitlements.
+-- fixed local rules to the full desired set (30 distinct explicit stock
+-- symbols, 200 indicative option quotes, only @FAKEPACA@ on the test feed). It cannot inspect account quotas or entitlements.
 subscriptionMessage
   :: StreamFeed -> SubscriptionAction -> [(StreamChannel, [Text])]
   -> Either Text Value

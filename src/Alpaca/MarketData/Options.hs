@@ -269,7 +269,7 @@ data OptionBar
       , optionBarHigh :: Scientific -- ^ Highest price in the interval.
       , optionBarLow :: Scientific -- ^ Lowest price in the interval.
       , optionBarClose :: Scientific -- ^ Last price in the interval.
-      , optionBarVolume :: Int64 -- ^ Traded volume as reported for the instrument.
+      , optionBarVolume :: Int64 -- ^ Volume in contracts.
       , optionBarTradeCount :: Int64 -- ^ Number of reported trades.
       , optionBarVwap :: Scientific -- ^ Volume-weighted average price for the interval.
       }
@@ -286,7 +286,7 @@ data OptionTrade
       { optionTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
       , optionTradeExchange :: Text -- ^ Exchange or venue associated with the observation.
       , optionTradePrice :: Scientific -- ^ Execution price.
-      , optionTradeSize :: Word32 -- ^ Quantity executed in the trade.
+      , optionTradeSize :: Word32 -- ^ Quantity executed in contracts.
       , optionTradeCondition :: Text -- ^ Condition code supplied by the feed.
       }
   deriving (Eq, Show)
@@ -301,10 +301,10 @@ data OptionQuote
       { optionQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
       , optionBidExchange :: Text -- ^ Venue quoting the bid.
       , optionBidPrice :: Scientific -- ^ Quoted buying price.
-      , optionBidSize :: Word32 -- ^ Quantity available at the bid in feed units.
+      , optionBidSize :: Word32 -- ^ Quantity available at the bid in contracts.
       , optionAskExchange :: Text -- ^ Venue quoting the ask.
       , optionAskPrice :: Scientific -- ^ Quoted selling price.
-      , optionAskSize :: Word32 -- ^ Quantity available at the ask in feed units.
+      , optionAskSize :: Word32 -- ^ Quantity available at the ask in contracts.
       , optionQuoteCondition :: Text -- ^ Condition code supplied by the feed.
       }
   deriving (Eq, Show)

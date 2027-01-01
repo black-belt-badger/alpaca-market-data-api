@@ -156,7 +156,7 @@ data CryptoBar
       , cryptoBarHigh :: Scientific -- ^ Highest price in the interval.
       , cryptoBarLow :: Scientific -- ^ Lowest price in the interval.
       , cryptoBarClose :: Scientific -- ^ Last price in the interval.
-      , cryptoBarVolume :: Scientific -- ^ Traded volume as reported for the instrument.
+      , cryptoBarVolume :: Scientific -- ^ Volume in the base asset.
       , cryptoBarTradeCount :: Int64 -- ^ Number of reported trades.
       , cryptoBarVwap :: Scientific -- ^ Volume-weighted average price for the interval.
       }
@@ -187,7 +187,7 @@ data CryptoTrade
       { cryptoTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
       , cryptoTradeId :: Int64 -- ^ Execution identifier assigned by the provider or venue.
       , cryptoTradePrice :: Scientific -- ^ Execution price.
-      , cryptoTradeSize :: Scientific -- ^ Quantity executed in the trade.
+      , cryptoTradeSize :: Scientific -- ^ Quantity executed in the base asset.
       , cryptoTradeSide :: TakerSide -- ^ Side taking liquidity in this execution.
       }
   deriving (Eq, Show)

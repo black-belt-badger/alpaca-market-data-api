@@ -105,8 +105,38 @@ converged :: BasicSession -> Bool
 converged (Session SessionReady Idle state Nothing) = subscriptionsConverged state
 converged _ = False
 
--- | Start at 'AwaitingWelcome'. Restricted feeds are available only
--- through the plan-independent low-level builders.
+-- | Start at 'AwaitingWelcome' with 'StreamTest' or a feed in
+-- 'basicProductionFeeds'. Other feeds return 'Left'. Empty intent is
+-- allowed. Nonempty intent must pass 'subscriptionMessage' validation.
+-- For stocks, use at most 30 distinct symbols across all channels and
+-- no wildcard. Use at most 200 indicative option quote symbols. Only
+-- @FAKEPACA@ is valid on the test feed. Violations return 'Left'.
+--
+-- Offline example with @OverloadedStrings@. Import @Text@ from "Data.Text",
+-- "Alpaca.Streaming.MarketData" and "Alpaca.Streaming.WebSocket". Pass
+-- dummy credentials and three synthetic server messages in order (welcome,
+-- authentication success and a full AAPL bars acknowledgement). This
+-- rehearsal discards outbound frames. A transport sends each one once,
+-- keeps the returned session and calls 'disconnect' on connection loss.
+--
+-- @
+-- walkBars :: Text -> Text -> Frame -> Frame -> Frame -> Either Text (BasicSession, SessionEvent)
+-- walkBars key secret welcome accepted snapshot = do
+--   start <- newSession StockIex [(Bars, [\"AAPL\"])]
+--   ready <- step start welcome Connected
+--   (pending, _) <- authenticate 1 key secret ready
+--   active <- step pending accepted Authenticated
+--   command <- nextSubscription active
+--   case command of
+--     Nothing -> Left \"expected a subscription command\"
+--     Just (sent, _) -> do
+--       confirmed <- step sent snapshot Acknowledged
+--       pure (disconnect confirmed)
+--   where
+--     step session frame expected = do
+--       (updated, events) <- receiveFrame 1 frame session
+--       if events == [expected] then Right updated else Left \"unexpected event\"
+-- @
 newSession :: StreamFeed -> [(StreamChannel, [Text])] -> Either Text BasicSession
 newSession feed channels = do
   unless (feed == StreamTest || feed `elem` basicProductionFeeds) $
@@ -130,8 +160,11 @@ checkLimits state
     symbols = Set.unions (Map.elems target)
 
 -- | Replace all intent. An empty list clears it. An explicit decision
--- here releases a rejected update. A pending command still needs its own
--- acknowledgement before any subsequent command can be sent.
+-- here releases a rejected update. Invalid selections return 'Left' under
+-- the same rules as 'newSession'. Changing intent does not cancel a pending
+-- command. Wait for its snapshot or refusal. After 'UpdateRejected', a
+-- successful call here clears the refusal without requiring a snapshot
+-- for the refused command.
 setSubscriptions :: [(StreamChannel, [Text])] -> BasicSession -> Either Text BasicSession
 setSubscriptions channels (Session phase pending state _) = do
   updated <- setDesiredSubscriptions channels state
