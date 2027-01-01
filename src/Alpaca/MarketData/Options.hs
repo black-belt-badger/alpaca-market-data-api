@@ -271,14 +271,17 @@ instance FromJSON OptionSnapshots where
 -- | Volume and trade count are integral. The timestamp starts the interval.
 -- These REST fields accept negative numbers within their types. Decoding
 -- alone does not establish nonnegative OHLC, volume, count or VWAP.
+-- Stock and option aggregation rules can select different trades for
+-- open and close, high and low, and volume. A print can add volume
+-- without changing any price, as with an odd-lot stock trade.
 data OptionBar
   = -- | Aggregate option trades for one interval.
     OptionBar
       { optionBarTime :: UTCTime -- ^ Start of this bar in UTC. RFC 3339 input with at most nine fractional digits.
-      , optionBarOpen :: Scientific -- ^ First price in the interval.
-      , optionBarHigh :: Scientific -- ^ Highest price in the interval.
-      , optionBarLow :: Scientific -- ^ Lowest price in the interval.
-      , optionBarClose :: Scientific -- ^ Last price in the interval.
+      , optionBarOpen :: Scientific -- ^ Provider-reported opening price for the interval.
+      , optionBarHigh :: Scientific -- ^ Provider-reported high price for the interval.
+      , optionBarLow :: Scientific -- ^ Provider-reported low price for the interval.
+      , optionBarClose :: Scientific -- ^ Provider-reported closing price for the interval.
       , optionBarVolume :: Int64 -- ^ Volume in contracts.
       , optionBarTradeCount :: Int64 -- ^ Number of reported trades.
       , optionBarVwap :: Scientific -- ^ Volume-weighted average price for the interval.
@@ -290,6 +293,8 @@ instance FromJSON OptionBar where
               <*> o .: "c" <*> o .: "v" <*> o .: "n" <*> o .: "vw"
 
 -- | Each option trade carries a single condition string.
+-- The REST decoder permits negative prices. The stream decoder
+-- rejects them. Validate prices before relying on REST observations.
 data OptionTrade
   = -- | One reported contract execution.
     OptionTrade
@@ -305,6 +310,8 @@ instance FromJSON OptionTrade where
     OptionTrade <$> timestamp o <*> o .: "x" <*> o .: "p" <*> o .: "s" <*> o .: "c"
 
 -- | Best bid and ask, with a venue for each side and one condition string.
+-- The REST decoder permits negative prices. The stream decoder
+-- rejects them. Validate prices before relying on REST observations.
 data OptionQuote
   = -- | Quote for one option contract.
     OptionQuote

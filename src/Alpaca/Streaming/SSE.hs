@@ -106,6 +106,8 @@ consume s line
 -- UTF-8 is checked at line boundaries. Corruption already detected on a
 -- completed line takes precedence and yields 'InvalidUTF8'. An invalid
 -- byte on an unfinished line alone therefore yields 'TruncatedSSE'.
+-- An empty stream succeeds. Success proves neither delivery nor that
+-- a requested time or event ID boundary was reached.
 finishSSE :: SSEDecoder -> Either SSEError ()
 finishSSE s
   | corrupt s = Left InvalidUTF8

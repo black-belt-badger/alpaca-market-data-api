@@ -38,6 +38,9 @@ data NewsContent
 -- and reuse the same content switches to resume.
 -- Reject invalid or reversed bounds, an empty cursor, limits outside
 -- 1–50, and empty names or symbols containing whitespace, commas or controls.
+-- Default order is newest update first. The default window starts at
+-- the beginning of the current day and ends now. Without real-time access
+-- the end defaults to 15 minutes ago, with the start at least that old.
 newsArticlesWith :: HistoryQuery -> NewsContent -> Either Text (Endpoint () NewsPage)
 newsArticlesWith q content = do
   when (maybe False (\n -> n < 1 || n > 50) (historyLimit q)) $
@@ -90,6 +93,7 @@ nextNewsPage page query =
     _ -> Nothing
 
 -- | An image URI with size @thumb@, @small@ or @large@.
+-- Only @thumb@, @small@ or @large@ and an absolute URI are accepted.
 data NewsImage
   = -- | An image variant linked from a story.
     NewsImage
@@ -139,6 +143,9 @@ nonempty o key = do
 -- retains its original type and decodes as @Just text@. The optional URL
 -- may also be null. IDs are checked as signed 64-bit values. The two
 -- timestamps retain the first twelve fractional digits (picoseconds).
+-- Headline and source must be nonempty. The article URL, when supplied,
+-- and every image URL must be absolute URIs. Duplicate image JSON values
+-- fail the whole article. Image sizes are @thumb@, @small@ or @large@.
 data NewsArticle
   = -- | Story with required content and image fields, either of which can be empty.
     NewsArticle

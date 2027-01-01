@@ -68,6 +68,10 @@ data Bound
 -- Crypto and option history reject empty symbol lists, empty symbols,
 -- commas, whitespace, controls, reversed bounds, page sizes outside
 -- 1–10,000 and empty cursors. Bar builders validate the timeframe.
+-- The crypto and option history default is 1,000 rows. The schema
+-- defaults to the start of the current day through now. Without real-time
+-- access the end is 15 minutes ago and the start at least that old.
+-- Use explicit bounds to keep the window fixed while paging.
 data HistoryQuery
   = -- | Combine symbols, time bounds and per-page filters.
     HistoryQuery
@@ -230,14 +234,17 @@ instance FromJSON QuotesPage where
 -- volume-weighted average price can be omitted on this interface.
 -- A zero-trade crypto bar can use quote midpoints. Its OHLC values
 -- are insufficient evidence of an execution.
+-- Stock and option aggregation rules can select different trades for
+-- open and close, high and low, and volume. A print can add volume
+-- without changing any price, as with an odd-lot stock trade.
 data Bar
   = -- | Prices and volume over one interval.
     Bar
       { barTime :: UTCTime -- ^ Start of this bar in UTC.
-      , barOpen :: Scientific -- ^ First price in the interval.
-      , barHigh :: Scientific -- ^ Highest price in the interval.
-      , barLow :: Scientific -- ^ Lowest price in the interval.
-      , barClose :: Scientific -- ^ Last price in the interval.
+      , barOpen :: Scientific -- ^ Provider-reported opening price for the interval.
+      , barHigh :: Scientific -- ^ Provider-reported high price for the interval.
+      , barLow :: Scientific -- ^ Provider-reported low price for the interval.
+      , barClose :: Scientific -- ^ Provider-reported closing price for the interval.
       , barVolume :: Scientific -- ^ Traded volume as reported for the instrument.
       , barTradeCount :: Maybe Int -- ^ Number of reported trades.
       , barVwap :: Maybe Scientific -- ^ Volume-weighted average price for the interval.

@@ -50,6 +50,10 @@ mostActives by count = do
     metric ByTrades = "trades"
 
 -- | Request 1–50 gainers and as many losers. The default is ten per side.
+-- Changes compare the latest close with the previous close. Stock
+-- rankings are split-adjusted and reset at market open. Until then
+-- they show the previous market day. Crypto resets at midnight.
+-- The provider reference does not specify the midnight time zone.
 movers :: MarketType -> Maybe Int -> Either Text (Endpoint () Movers)
 movers market count = get ["v1beta1","screener",kind,"movers"] <$> top 50 count
   where
@@ -82,13 +86,13 @@ instance FromJSON MostActives where
   parseJSON = withObject "MostActives" $ \o ->
     MostActives <$> o .: "most_actives" <*> timestampAt "last_updated" o
 
--- | Current price and signed absolute and percentage changes for one symbol.
+-- | Reported price and signed changes in price units and percent for one symbol.
 data Mover
   = -- | Price and change for a ranked symbol.
     Mover
       { moverSymbol :: Text -- ^ Provider symbol identifying the instrument.
       , moverPrice :: Scientific -- ^ Reported price for this instrument.
-      , moverChange :: Scientific -- ^ Absolute price change.
+      , moverChange :: Scientific -- ^ Signed change in price units from the previous close.
       , moverPercentChange :: Scientific -- ^ Relative change in percent.
       }
   deriving (Eq, Show)

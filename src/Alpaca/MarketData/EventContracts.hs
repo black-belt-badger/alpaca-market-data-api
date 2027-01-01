@@ -173,6 +173,7 @@ instance FromJSON (EventLatest EventSnapshot) where parseJSON = parseLatest "sna
 -- | YES prices and fractional contract volume as decimal strings.
 -- The REST decoder accepts prices from zero through one inclusive,
 -- and nonnegative volume. It rejects a leading minus even on zero.
+-- The signed trade count is decoded without a nonnegative check.
 data EventBar
   = -- | Aggregate YES prices and volume for one interval.
     EventBar

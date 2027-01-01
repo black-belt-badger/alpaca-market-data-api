@@ -122,6 +122,8 @@ fromStreamMessage message = case message of
 -- | Encode option auth directly to MessagePack. The caller owns credentials,
 -- transport and redaction; returned binary bytes are sensitive. No Show value
 -- or log line is produced for credentials.
+-- A blank key or secret, or any control character in either, returns
+-- 'Left'. A locally encoded frame does not establish access.
 optionAuthFrame :: Text -> Text -> Either Text ByteString.ByteString
 optionAuthFrame key secret
   | bad key = Left "authentication key must be nonblank and contain no controls"

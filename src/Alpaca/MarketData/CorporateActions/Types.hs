@@ -296,6 +296,8 @@ data ActionDetails a
       }
   | -- | Distribution paid in securities.
     -- The post-dividend share ratio for a five percent dividend is @1.05@.
+    -- The SSE schema defines the extra shares as @rate - 1@ (@0.05@).
+    -- The decoder parses the two fields independently without checking that equation.
     StockDividend
       { security :: Security -- ^ Security affected by this action.
       , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.

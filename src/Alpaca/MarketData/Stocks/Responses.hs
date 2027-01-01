@@ -29,14 +29,17 @@ import Alpaca.Models (PageToken (..))
 -- | The timestamp denotes the beginning of the interval.
 -- These REST fields accept negative numbers within their types. Decoding
 -- alone does not establish nonnegative OHLC, volume, count or VWAP.
+-- Stock and option aggregation rules can select different trades for
+-- open and close, high and low, and volume. A print can add volume
+-- without changing any price, as with an odd-lot stock trade.
 data StockBar
   = -- | Aggregate stock observations for one time interval.
     StockBar
       { stockBarTime :: UTCTime -- ^ Start of this bar in UTC. RFC 3339 input with at most nine fractional digits.
-      , stockBarOpen :: Scientific -- ^ First price in the interval.
-      , stockBarHigh :: Scientific -- ^ Highest price in the interval.
-      , stockBarLow :: Scientific -- ^ Lowest price in the interval.
-      , stockBarClose :: Scientific -- ^ Last price in the interval.
+      , stockBarOpen :: Scientific -- ^ Provider-reported opening price for the interval.
+      , stockBarHigh :: Scientific -- ^ Provider-reported high price for the interval.
+      , stockBarLow :: Scientific -- ^ Provider-reported low price for the interval.
+      , stockBarClose :: Scientific -- ^ Provider-reported closing price for the interval.
       , stockBarVolume :: Int64 -- ^ Volume in shares.
       , stockBarTradeCount :: Int64 -- ^ Number of reported trades.
       , stockBarVwap :: Scientific -- ^ Volume-weighted average price for the interval.

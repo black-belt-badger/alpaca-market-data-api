@@ -144,6 +144,10 @@ openActionStream status contentType = do
 -- | Reconnect using the last successfully processed ID. For a bounded
 -- timestamp window, repeat the original window to keep its required @since@
 -- and @until@ together. In both cases use 'processEvent' to skip overlap.
+-- For bounded ID replay, a checkpoint equal to @until_id@ requests
+-- that terminal event again. A later checkpoint makes the request builder
+-- return 'Left'. Track completion separately. A clean 'finishSSE' result
+-- only confirms framing, even on an empty connection.
 resumeSubscription :: EventId -> Subscription -> Subscription
 resumeSubscription checkpoint sub = case streamReplay sub of
   Since _ (Just _) -> sub

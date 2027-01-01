@@ -89,22 +89,27 @@ latest suffix loc pairs = do
   pure (crypto loc suffix [("symbols",symbols)])
 
 -- | Most recent minute bar for each available pair.
+-- Return 'Left' for no pairs, empty names, commas, whitespace or controls.
 cryptoLatestBars :: CryptoLocation -> [Text] -> Either Text (Endpoint () (CryptoLatest CryptoBar))
 cryptoLatestBars = latest ["latest","bars"]
 
 -- | Most recent trade for each available pair.
+-- Return 'Left' for no pairs, empty names, commas, whitespace or controls.
 cryptoLatestTrades :: CryptoLocation -> [Text] -> Either Text (Endpoint () (CryptoLatest CryptoTrade))
 cryptoLatestTrades = latest ["latest","trades"]
 
 -- | Most recent best bid and ask for each available pair.
+-- Return 'Left' for no pairs, empty names, commas, whitespace or controls.
 cryptoLatestQuotes :: CryptoLocation -> [Text] -> Either Text (Endpoint () (CryptoLatest CryptoQuote))
 cryptoLatestQuotes = latest ["latest","quotes"]
 
 -- | Most recent order book for each available pair, including both sides.
+-- Return 'Left' for no pairs, empty names, commas, whitespace or controls.
 cryptoLatestOrderbooks :: CryptoLocation -> [Text] -> Either Text (Endpoint () (CryptoLatest Orderbook))
 cryptoLatestOrderbooks = latest ["latest","orderbooks"]
 
 -- | Latest observations and bars. This route has no pagination.
+-- Return 'Left' for no pairs, empty names, commas, whitespace or controls.
 cryptoSnapshots :: CryptoLocation -> [Text] -> Either Text (Endpoint () (CryptoLatest CryptoSnapshot))
 cryptoSnapshots = latest ["snapshots"]
 
@@ -159,10 +164,10 @@ data CryptoBar
   = -- | Aggregate observations for one pair and interval.
     CryptoBar
       { cryptoBarTime :: UTCTime -- ^ Start of this bar in UTC. RFC 3339 input with at most nine fractional digits.
-      , cryptoBarOpen :: Scientific -- ^ First price in the interval.
-      , cryptoBarHigh :: Scientific -- ^ Highest price in the interval.
-      , cryptoBarLow :: Scientific -- ^ Lowest price in the interval.
-      , cryptoBarClose :: Scientific -- ^ Last price in the interval.
+      , cryptoBarOpen :: Scientific -- ^ Provider-reported opening price for the interval.
+      , cryptoBarHigh :: Scientific -- ^ Provider-reported high price for the interval.
+      , cryptoBarLow :: Scientific -- ^ Provider-reported low price for the interval.
+      , cryptoBarClose :: Scientific -- ^ Provider-reported closing price for the interval.
       , cryptoBarVolume :: Scientific -- ^ Volume in the base asset.
       , cryptoBarTradeCount :: Int64 -- ^ Number of reported trades.
       , cryptoBarVwap :: Scientific -- ^ Volume-weighted average price for the interval.

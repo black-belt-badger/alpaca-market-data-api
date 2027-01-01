@@ -170,14 +170,17 @@ data BarKind
 -- execution price. A bar may have no trades.
 -- Prices and volume must be nonnegative. Omit an unavailable count or
 -- VWAP. Explicit null for either fails.
+-- Stock and option aggregation rules can select different trades for
+-- open and close, high and low, and volume. A print can add volume
+-- without changing any price, as with an odd-lot stock trade.
 data MarketBar
   = -- | Values for one symbol and interval.
     MarketBar
       { barSymbol :: Text -- ^ Provider symbol identifying the instrument.
-      , barOpen :: Scientific -- ^ First price in the interval.
-      , barHigh :: Scientific -- ^ Highest price in the interval.
-      , barLow :: Scientific -- ^ Lowest price in the interval.
-      , barClose :: Scientific -- ^ Last price in the interval.
+      , barOpen :: Scientific -- ^ Provider-reported opening price for the interval.
+      , barHigh :: Scientific -- ^ Provider-reported high price for the interval.
+      , barLow :: Scientific -- ^ Provider-reported low price for the interval.
+      , barClose :: Scientific -- ^ Provider-reported closing price for the interval.
       , barVolume :: Scientific -- ^ Volume in shares for stocks or the base asset for crypto.
       , barTradeCount :: Maybe Integer -- ^ Number of reported trades.
       , barVwap :: Maybe Scientific -- ^ Volume-weighted average price for the interval.
@@ -428,6 +431,9 @@ applyOrderbook previous update = do
 -- Options use MsgPack-only frames and must be handled by their own decoder.
 -- JSON errors and the batch failures of 'decodeTypedMessages' return
 -- 'Left' without retaining a successful prefix.
+-- Use @decodeNewsFrame@ or @decodeNewsMessages@ from "Alpaca.Streaming.News"
+-- for news articles. Here 'StreamNews' data tags pass through as unknown
+-- events without validating article fields.
 decodeTypedFrame
   :: StreamFeed -> ByteString.ByteString -> Either String [TypedStreamEvent]
 decodeTypedFrame feed bytes
@@ -442,6 +448,9 @@ decodeTypedFrame feed bytes
 -- This entry point trusts the syntax of an already decoded tag. Even
 -- an empty matching tag can pass as unknown. Use the frame decoder to
 -- validate tag syntax on untrusted bytes.
+-- Use @decodeNewsFrame@ or @decodeNewsMessages@ from "Alpaca.Streaming.News"
+-- for news articles. Here 'StreamNews' data tags pass through as unknown
+-- events without validating article fields.
 decodeTypedMessages :: StreamFeed -> [StreamMessage] -> Either String [TypedStreamEvent]
 decodeTypedMessages feed
   | isOptionFeed feed = const $ Left "options streaming requires MsgPack binary frames"
