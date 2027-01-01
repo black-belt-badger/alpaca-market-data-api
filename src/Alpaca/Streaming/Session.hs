@@ -2,7 +2,7 @@
 
 -- | Pure Alpaca market-data WebSocket session helpers. No IO, clocks,
 -- connection ownership, or credential lookup happens in this module.
--- The <https://github.com/black-belt-badger/alpaca-market-data-api/blob/main/examples/offline-consumer/app/Main.hs replay example>
+-- The <https://github.com/black-belt-badger/alpaca-market-data-api/blob/7dc1c3338dc5e3e915bbec9d12b8ddf15122e430/examples/offline-consumer/app/Main.hs replay example>
 -- demonstrates fresh authentication and acknowledgement after a disconnect.
 module Alpaca.Streaming.Session
   ( Authentication

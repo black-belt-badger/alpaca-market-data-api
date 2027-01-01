@@ -197,6 +197,9 @@ data BarKind
 -- without changing any price, as with an odd-lot stock trade.
 -- Minute and daily stock and option VWAP use trades eligible for both
 -- high/low and volume updates. The weight can differ from bar volume.
+-- Trade count follows volume eligibility. Other stock and option intervals
+-- aggregate constituent bars, summing counts and weighting each constituent
+-- VWAP by its bar volume.
 -- Stock daily bars use the New York day. Interpret the UTC timestamp
 -- with that boundary when grouping stock activity.
 data MarketBar
@@ -393,6 +396,8 @@ outcome o priceKey sizeKey = do
 -- one minus the opposite bid with the same size. This decoder checks
 -- no cross-side equations. Keep missing levels distinct from real quotes.
 -- Match exchange and symbol to find the catalog currency.
+-- All four price and size pairs are required. Missing fields fail.
+-- An absent order is encoded as a present zero price and zero size.
 data KalshiQuote
   = -- | Separate bids and asks for YES and NO.
     KalshiQuote

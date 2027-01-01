@@ -3,7 +3,7 @@
 -- | Pure US v2 stock GETs. Paths are lists of unescaped segments. Encode
 -- each segment and query value once in the transport. Use 'stockBarsWith',
 -- 'stockTradesWith' and 'stockQuotesWith' for the complete history schema.
--- See the <https://github.com/black-belt-badger/alpaca-market-data-api/blob/main/examples/offline-consumer/app/Main.hs offline walkthrough>.
+-- See the <https://github.com/black-belt-badger/alpaca-market-data-api/blob/7dc1c3338dc5e3e915bbec9d12b8ddf15122e430/examples/offline-consumer/app/Main.hs offline walkthrough>.
 module Alpaca.MarketData.Stocks
   ( -- * Historical requests
     StockRequest, StockHistory (..), defaultStockHistory, StockBound (..), AsOf (..)
@@ -37,14 +37,14 @@ import Alpaca.Models (PageToken (..))
 
 -- | Historical feed selectors. Basic includes real-time 'Iex'. Use sufficiently
 -- old intervals for 'Sip' (at least 15 minutes). For delayed 'Boats' history
--- confirm overnight access and end at least 15 minutes ago. 'Otc' and 'Bruce'
--- require separate access. Builders cannot determine account entitlements.
+-- confirm overnight access and end at least 15 minutes ago. 'Otc' requires a special
+-- broker partner subscription. Access to 'Bruce' remains unverified. Builders cannot determine account entitlements.
 data StockFeed
   = Sip -- ^ Consolidated US equities feed. Current data requires entitlement.
   | Iex -- ^ One exchange, available on Basic.
   | Otc -- ^ OTC feed for eligible broker partners.
   | Boats -- ^ Blue Ocean ATS feed. Current access requires entitlement.
-  | Bruce -- ^ Bruce ATS feed, subject to access.
+  | Bruce -- ^ Bruce ATS selector. Access is unverified.
   deriving (Eq, Show)
 
 -- | 'Latest' selects a raw feed. Current SIP and BOATS require entitlement.
@@ -92,6 +92,8 @@ data AsOf
 -- access the end defaults to 15 minutes ago and the default start must also
 -- be at least that old. Use explicit bounds to keep the window fixed.
 -- Request an ISO 4217 currency. Local validation checks syntax only.
+-- The documented sort default is ascending. On symbol-first routes, time
+-- order applies within each symbol.
 data StockHistory
   = -- | Apply the same stock filters to each continuation request.
     StockHistory
@@ -267,6 +269,8 @@ stockTrades :: MarketQuery -> Maybe StockFeed -> StockRequest TradesPage
 stockTrades query feed = history (Multi (marketSymbols query)) Trades (fromMarket query feed)
 
 -- | Original quotes interface. See also 'stockQuotesWith'.
+-- Legacy sizes retain the wire numbers. Historical stock quotes use
+-- round lots before 3 November 2025 and shares from that date.
 stockQuotes :: MarketQuery -> Maybe StockFeed -> StockRequest QuotesPage
 stockQuotes query feed = history (Multi (marketSymbols query)) Quotes (fromMarket query feed)
 

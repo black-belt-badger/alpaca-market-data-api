@@ -74,6 +74,8 @@ data Bound
 -- defaults to the start of the current day through now. Without real-time
 -- access the end is 15 minutes ago and the start at least that old.
 -- Use explicit bounds to keep the window fixed while paging.
+-- The shared sort default is ascending. News instead defaults to descending
+-- update time. On symbol-first routes, time order is within each symbol.
 data HistoryQuery
   = -- | Combine symbols, time bounds and per-page filters.
     HistoryQuery
@@ -243,6 +245,9 @@ instance FromJSON QuotesPage where
 -- without changing any price, as with an odd-lot stock trade.
 -- Minute and daily stock and option VWAP use trades eligible for both
 -- high/low and volume updates. The weight can differ from bar volume.
+-- Trade count follows volume eligibility. Other stock and option intervals
+-- aggregate constituent bars, summing counts and weighting each constituent
+-- VWAP by its bar volume.
 -- Legacy rows use Aeson's timestamp parser directly. Missing and null
 -- optional fields both give 'Nothing'. Typed stock, crypto and option
 -- rows instead check RFC 3339 fractions to nine digits and can reject null.

@@ -107,6 +107,8 @@ instance FromJSON Mover where
     Mover <$> o .: "symbol" <*> o .: "price" <*> o .: "change" <*> o .: "percent_change"
 
 -- | Separate rankings with the reported market and computation time.
+-- Compare 'moversMarket' with the requested market before routing the
+-- result. Either recognized response market decodes regardless of the request.
 data Movers
   = -- | Leaders on each side of the selected market.
     Movers

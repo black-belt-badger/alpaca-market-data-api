@@ -48,7 +48,7 @@ data Endpoint request response
 -- | A status mismatch, invalid JSON or content where none was expected.
 data ResponseError
   = UnexpectedStatus Int (Maybe ApiError) -- ^ Actual status with a structured error if decoding succeeded.
-  | InvalidJson String -- ^ Decoder diagnostic for a response with the expected status.
+  | InvalidJson String -- ^ JSON syntax, duplicate key or typed decoding failure at the expected status. Even valid JSON can fail the schema.
   | UnexpectedBody -- ^ Received bytes for a response declared empty.
   deriving (Eq, Show)
 

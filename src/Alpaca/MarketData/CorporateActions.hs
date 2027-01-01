@@ -62,6 +62,7 @@ data Selection
   deriving (Eq, Show)
 
 -- | Limit (1–1,000, default 100), page token and order apply to the entire selection.
+-- The documented sort default is ascending.
 data ActionQuery
   = -- | Combine a selection with ordering and pagination.
     ActionQuery

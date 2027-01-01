@@ -71,6 +71,8 @@ endpoint suffix = get (["v1","event_contracts"] ++ suffix)
 -- Kalshi stream symbols use uppercase letters, digits, dashes and
 -- periods. Local checks do not enforce this full provider grammar.
 -- For example, lowercase can pass locally and receive stream code 400.
+-- The documented sort default is ascending. On symbol-first routes, time
+-- order applies within each symbol.
 data EventHistory
   = -- | Select pricing history by exchange and contract.
     EventHistory
@@ -259,6 +261,8 @@ instance FromJSON EventTrade where
 -- one minus the opposite bid with the same size. This decoder checks
 -- no cross-side equations. Keep missing levels distinct from real quotes.
 -- Match exchange and symbol to find the catalog currency.
+-- All four price and size pairs are required. Omitting a side fails.
+-- A zero price with positive size can pass the REST field checks.
 data EventQuote
   = -- | Quote both outcomes separately.
     EventQuote
@@ -351,7 +355,7 @@ data EventFilters
   = -- | Restrict parent series and control nested contracts.
     EventFilters
       { eventSeries :: [Text] -- ^ Restrict events to these series.
-      , hasOpenContracts :: Maybe Bool -- ^ True restricts results to events with open contracts. False does not promise closed-only results.
+      , hasOpenContracts :: Maybe Bool -- ^ 'True' selects events with at least one 'Active' child. False does not promise closed-only results.
       , includeContracts :: Maybe Bool -- ^ Request embedded contracts in each event.
       }
   deriving (Eq, Show)

@@ -12,7 +12,10 @@ module for your family. `HistoryQuery` carries symbols, start, end, limit,
 sort and token. `defaultHistory symbols` omits optional filters. Use
 `DateOnly` or `AtUTC` for either inclusive boundary and for `updated_since`.
 Dates stay dates on the wire and compare as midnight UTC locally. Use fixed
-bounds when resuming. `Asc` and `Desc` select chronological order.
+bounds when resuming. The shared sort default is ascending, except for
+news which defaults to descending update time. On symbol-first routes,
+`Asc` and `Desc` select time order within each symbol. A new symbol can
+start earlier than the previous symbol ended.
 
 * Crypto and option history accept 1–10,000 rows per page across all
   symbols, default 1,000. Bar intervals are 1–59 minutes, 1–23 hours, one
