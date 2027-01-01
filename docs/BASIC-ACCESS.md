@@ -19,9 +19,9 @@ for selected inputs. It does not establish access to every variant.
 
 | Inventory | Paths | Basic selection and limits | Source |
 | --- | ---: | --- | --- |
-| [Stock bars, trades and quotes](US-STOCKS.md), single and multiple | 6 | IEX covers one exchange. For SIP history apply the 15-minute cutoff. An older BOATS bars sample worked. Keep recent BOATS, Bruce and OTC access separate. | [Stock FAQ][faq], [feed selectors][schema] |
+| [Stock bars, trades and quotes](US-STOCKS.md), single and multiple | 6 | IEX covers one exchange. For SIP history apply the 15-minute cutoff. An older BOATS bars sample worked. Do not assume recent BOATS or Bruce access. OTC requires a special broker partner subscription. | [Stock FAQ][faq], [feed selectors][schema] |
 | [Stock auctions](US-STOCKS.md), single and multiple | 2 | SIP only, use older history. No IEX substitute. | [Auction feed][schema], [SIP cutoff][faq] |
-| [Latest bars, trades, quotes and snapshots](US-STOCKS.md), single and multiple | 8 | Current IEX, 15-minute delayed SIP or derived overnight. Earlier latest-trade samples worked for the last two. Current SIP, BOATS, Bruce and OTC require separate checks. | [Latest feeds][schema], [FAQ][faq] |
+| [Latest bars, trades, quotes and snapshots](US-STOCKS.md), single and multiple | 8 | Current IEX, 15-minute delayed SIP or derived overnight. Earlier latest-trade samples worked for the last two. Current SIP requires a subscription, including snapshots. OTC is restricted to specially subscribed broker partners. Keep direct BOATS and Bruce separate from derived data. | [Latest feeds][schema], [FAQ][faq] |
 | [Stock exchanges and conditions](US-STOCKS.md) | 2 | Exchange codes use the latest feed set, default SIP. Conditions select tick type and tape. Metadata grants no quote access. | [Stock metadata][schema] |
 | [Option bars and trades](BASIC-REST.md) | 2 | Use history ending at least 15 minutes ago. No feed switch on these routes. | [Options limits][plans], [queries][schema] |
 | [Latest option quotes and trades, snapshots and chains](BASIC-REST.md) | 4 | Choose `indicative` for modified quotes and delayed trades. Official OPRA requires entitlement. | [Option feed][schema] |
