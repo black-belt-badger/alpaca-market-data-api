@@ -88,6 +88,37 @@ are `delayed_xlon`, `euroctp`, `xetr`, `xhkg`, `xlon` and `xsau`.
 separate entitlements [per index][schema]. Fixed-income prices, quotes and logos
 remain unverified. An unchanged schema alone cannot settle plan access.
 
+## US product decisions
+
+**1 January 2027 · All three products deferred.** The [US schema][schema]
+lists these seven GET routes at `https://data.alpaca.markets` and lists
+`https://data.sandbox.alpaca.markets` as its sandbox server. The host list
+does not establish which products have sandbox data. No requests were made
+to either host for this assessment. The seven v3 international routes have
+a separate regional scope.
+
+| Product | Routes under `/v1beta1/` | Decision and evidence needed |
+| --- | --- | --- |
+| Indices | `indices/values`, `indices/bars`, `indices/latest/values`, `indices/latest/bars` | **Defer.** [Subscriptions are per index](https://docs.alpaca.markets/us/docs/historical-index-data). Confirm one symbol such as SPX on an approved test account. An uncovered index returns HTTP 403. An options subscription does not establish access to its underlying index. |
+| Fixed income | [`fixed_income/latest/prices`](https://docs.alpaca.markets/us/reference/fixedincomelatestprices), [`fixed_income/latest/quotes`](https://docs.alpaca.markets/us/reference/fixedincomelatestquotes) | **Defer.** [Broker partners](https://docs.alpaca.markets/us/docs/fixed-income) can offer Treasuries and corporate bonds. Basic rights to these data routes and sandbox coverage remain unverified. Confirm each operation separately for a test ISIN. Prices accept up to 1,000 ISINs, quotes up to 100 with an optional `trade_size` filter. |
+| Logos | [`logos/{symbol}`](https://docs.alpaca.markets/us/reference/logos-5) | **Defer.** Confirm plan, test host and image rights. This returns PNG bytes. A successful response may be a placeholder by default. Request `placeholder=false` for a real-image check. The separate [Broker logo reference](https://docs.alpaca.markets/us/reference/get-v1beta1-logos-symbol) directs pricing questions to sales. Its hosts and terms cannot establish Market Data access. |
+
+The [index stream](https://docs.alpaca.markets/us/docs/real-time-index-data)
+uses `wss://stream.data.alpaca.markets/v1beta1/indices` and documents
+`wss://stream.data.sandbox.alpaca.markets/v1beta1/indices` for Broker sandbox.
+Use explicit symbols on the values or bar channels. Stream error 409 can
+occur during authentication or subscription. Access and message delivery
+remain unverified. The seven HTTP routes above do not establish streaming
+support for fixed income or logos.
+
+[Alpaca's redistribution guidance](https://alpaca.markets/support/redistribute-alpaca-api)
+rules out redistributing API data. Keep index values, bond quotes and prices,
+and logo images out of public fixtures. Use invented data and original test
+images only. Obtain separate guidance on retention, derived examples and
+image rights before handling provider samples. None of these contracts is
+approved for implementation. On approval, open one issue per contract with
+a synthetic success case and a refusal or missing-data case.
+
 ## Baseline availability checks
 
 On 27 December 2026 the baseline audit recorded HTTP 200 on sampled inputs
