@@ -123,18 +123,22 @@ eventContractQuotes :: EventHistory -> Either Text (Endpoint () (EventPage Event
 eventContractQuotes q = endpoint ["quotes"] <$> history q
 
 -- | Latest bar for each available symbol (up to 1,000 requested).
+-- Supply 1–1,000 nonempty symbols. Commas, whitespace or controls return 'Left'.
 eventContractLatestBars :: Exchange -> [Text] -> Either Text (Endpoint () (EventLatest EventBar))
 eventContractLatestBars x ss = endpoint ["latest","bars"] <$> pricing x ss
 
 -- | Latest trade for each available symbol (up to 1,000 requested).
+-- Supply 1–1,000 nonempty symbols. Commas, whitespace or controls return 'Left'.
 eventContractLatestTrades :: Exchange -> [Text] -> Either Text (Endpoint () (EventLatest EventTrade))
 eventContractLatestTrades x ss = endpoint ["latest","trades"] <$> pricing x ss
 
 -- | Latest quote for each available symbol (up to 1,000 requested).
+-- Supply 1–1,000 nonempty symbols. Commas, whitespace or controls return 'Left'.
 eventContractLatestQuotes :: Exchange -> [Text] -> Either Text (Endpoint () (EventLatest EventQuote))
 eventContractLatestQuotes x ss = endpoint ["latest","quotes"] <$> pricing x ss
 
 -- | Snapshots for up to 1,000 symbols. Missing symbols can be omitted entirely.
+-- Supply 1–1,000 nonempty symbols. Commas, whitespace or controls return 'Left'.
 eventContractSnapshots :: Exchange -> [Text] -> Either Text (Endpoint () (EventLatest EventSnapshot))
 eventContractSnapshots x ss = endpoint ["snapshots"] <$> pricing x ss
 

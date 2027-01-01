@@ -151,6 +151,9 @@ openActionStream status contentType = do
 -- Unbounded 'Since' switches to header-only ID replay and drops the
 -- original time bound. Without a successful checkpoint keep the original
 -- selection on failure. Falling back to 'liveActions' can skip history.
+-- With no checkpoint, reopening live-only starts at new emissions and
+-- may miss the failed event. Keep the original bounds for validation even
+-- when ID replay replaces an unbounded timestamp request.
 resumeSubscription :: EventId -> Subscription -> Subscription
 resumeSubscription checkpoint sub = case streamReplay sub of
   Since _ (Just _) -> sub
@@ -220,6 +223,10 @@ decodeActionRecord record = first Text.pack $ do
 -- inclusive duplicates and older emissions. Only a successful handler yields
 -- a new checkpoint. Persist it with the result before processing the next
 -- event, including within a batch. Keep checkpoints scoped to one selection.
+-- Neither record decoding nor this fold checks a subscription. Before
+-- committing a fresh emission, check its region, action type and original
+-- replay bounds in your handler. A failed check must leave the checkpoint
+-- unchanged. Retain the original selection separately from reconnect state.
 processEvent :: (s -> ActionEvent -> Either e s) -> (Maybe EventId, s) -> ActionEvent
              -> Either e (Maybe EventId, s)
 processEvent handle current@(checkpoint, state) event

@@ -77,6 +77,8 @@ data MarketPayload
 -- Reject the batch for an empty or wildcard symbol, commas, whitespace
 -- or controls in a symbol, or a negative price or size. Zero passes the
 -- sign check.
+-- The stream ID has no sign check. REST uses Word64 for IDs and Word32 for sizes.
+-- Check the range before narrowing an Integer during reconciliation.
 data StockTrade
   = -- | Report a stock execution with venue and trade identifiers.
     StockTrade
@@ -103,6 +105,8 @@ instance FromJSON StockTrade where
 -- Reject the batch for an empty or wildcard symbol, commas, whitespace
 -- or controls in a symbol, or a negative price or size. Zero passes the
 -- sign check.
+-- The stream ID has no sign check. REST trade IDs must fit Int64.
+-- Check the range before narrowing an Integer during reconciliation.
 data CryptoTrade
   = -- | One execution with its taker side.
     CryptoTrade
@@ -127,6 +131,8 @@ instance FromJSON CryptoTrade where
 -- Reject the batch for an empty or wildcard symbol, commas, whitespace
 -- or controls in a symbol, or a negative price or size. Zero passes the
 -- sign check.
+-- REST sizes use Word32. Stream sizes may exceed that range and have different units.
+-- Check the range before narrowing an Integer during reconciliation.
 data StockQuote
   = -- | Represent both sides of the stock quote.
     StockQuote
@@ -250,6 +256,7 @@ instance FromJSON StockCorrection where
 -- Event symbols must be nonempty and cannot contain whitespace, controls
 -- or commas or equal the wildcard. Optional fields reject explicit null.
 -- Negative sizes or prices reject the batch.
+-- Any action other than @C@ or @E@ rejects the entire typed batch.
 data StockCancelError
   = -- | Identify the trade affected by the cancel or error code.
     StockCancelError
@@ -459,6 +466,10 @@ data Orderbook = Orderbook
 -- arrives before acknowledgement can be classified as unsolicited. If
 -- discarded, subsequent matched deltas cannot rebuild the book. Wait for
 -- another reset or explicitly resubscribe. Never reuse pre-removal levels.
+-- Reapplying identical intent can produce no command. Remove the book,
+-- wait for acknowledgement, then add it back and wait again, or reconnect.
+-- If a replacement reset is also early and discarded, keep the book
+-- uninitialized and surface the gap rather than applying a delta.
 applyOrderbook :: Maybe Orderbook -> CryptoOrderbook -> Either Text Orderbook
 applyOrderbook previous update = do
   let symbol = orderbookSymbol update

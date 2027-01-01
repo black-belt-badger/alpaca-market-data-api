@@ -44,6 +44,8 @@ optionTime fields = do
 -- Reject the batch for an empty or wildcard symbol, commas, whitespace
 -- or controls in a symbol, or a negative price or size. Zero passes the
 -- sign check.
+-- REST sizes use Word32. Stream sizes can be larger.
+-- Check the range before narrowing an Integer during reconciliation.
 data OptionTrade
   = -- | One reported contract execution.
     OptionTrade
@@ -65,6 +67,8 @@ instance FromJSON OptionTrade where
 -- Reject the batch for an empty or wildcard symbol, commas, whitespace
 -- or controls in a symbol, or a negative price or size. Zero passes the
 -- sign check.
+-- REST sizes use Word32. Stream sizes can be larger.
+-- Check the range before narrowing an Integer during reconciliation.
 data OptionQuote
   = -- | Quote for one option contract.
     OptionQuote

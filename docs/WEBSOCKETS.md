@@ -118,7 +118,11 @@ order, the Basic budgets or the negotiated transport.
   can be unsolicited. If discarded, a later matched delta cannot initialize
   the book. Wait for a new reset or make an explicit resubscription
   decision. Discard old levels on acknowledged removal too. A re-added
-  symbol needs a fresh reset, even on the same connection.
+  symbol needs a fresh reset, even on the same connection. Repeating
+  the same intent can be a no-op. Remove the subscription, wait for
+  its acknowledgement, then add it back and await confirmation, or
+  reconnect. If the replacement reset is also early and discarded,
+  report the gap. Keep the book uninitialized until a usable reset.
 - [Options](https://docs.alpaca.markets/us/docs/real-time-option-data)
   use `trades/t` and `quotes/q`. Send `Content-Type: application/msgpack`.
   Both directions, including authentication and controls, are binary.
@@ -127,8 +131,9 @@ order, the Basic budgets or the negotiated transport.
   extension −1 in `t`. The 32-bit form uses unsigned seconds, 64-bit packs
   30 nanosecond bits above 34 seconds bits and 96-bit uses nanoseconds
   followed by signed seconds. Extension values become UTC strings in the
-  parsed object. Both forms require a UTC year in 0000–9999 after
-  conversion. Invalid nanos, other extension
+  parsed object. Timestamp extensions and known trade and quote time
+  strings require UTC years 0000–9999 after conversion. Unknown tags
+  retain string fields without the typed timestamp or precision checks. Invalid nanos, other extension
   types, non-finite floats, binary blobs, duplicate keys, nesting deeper
   than 64 and trailing bytes fail. Floats retain their decimal round-trip
   value, not their wire bits. Actual indicative timestamp representation

@@ -45,6 +45,7 @@ top cap (Just n)
 top _ Nothing = Right []
 
 -- | Up to 100 stocks. Omitting both filters selects ten ranked by volume.
+-- An explicit count outside 1–100, including zero, returns 'Left'.
 mostActives :: Maybe Ranking -> Maybe Int -> Either Text (Endpoint () MostActives)
 mostActives by count = do
   limit <- top 100 count

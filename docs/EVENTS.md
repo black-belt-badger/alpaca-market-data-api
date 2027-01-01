@@ -131,13 +131,22 @@ are `capital_gains_distribution`, `cash_dividend`, `cash_merger`,
    bounded timestamp replay this repeats the original time window.
    For ID replay it sets the reconnect header. `processEvent` skips
    emissions up to and including the saved checkpoint in the same
-   ordered stream. Two updates to one action therefore both survive.
+   ordered stream. Distinct increasing IDs can represent updates to
+   the same action.
    Start a new checkpoint when switching selections. Before the first
    successful checkpoint, retain the original selection across a dropped
    connection, malformed record or callback failure. Switching to
    `liveActions` can skip history. Once a checkpoint exists, resuming
    unbounded `Since` replaces its time query with the inclusive
    `Last-Event-Id` header. A clean EOF alone cannot prove completion.
+   Live-only without a checkpoint starts at new emissions on reconnect.
+   An event lost before the first successful callback can remain missing.
+5. Keep the original selection, even when resuming by ID. The pure
+   decoder and fold do not receive that selection. Check every fresh
+   event against the requested region, types and original replay bounds
+   before accepting it. Reject mismatches without moving the checkpoint.
+   The Client checks fresh emissions before delivery. A callback failure
+   or malformed record returns to the caller for a recovery decision.
 
 ## Offline evidence and scope
 
