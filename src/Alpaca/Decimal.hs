@@ -10,7 +10,12 @@ import Data.Aeson (FromJSON (..), ToJSON (..), withText)
 import Data.Text (Text)
 import qualified Data.Text as Text
 
-newtype Decimal = Decimal { decimalText :: Text } deriving (Eq, Ord, Show)
+-- | Plain decimal text with up to 64 characters. Equality and ordering compare
+-- the original spelling, including trailing zeros. Use a numeric conversion
+-- before comparing magnitudes.
+newtype Decimal = Decimal
+  { decimalText :: Text -- ^ Original validated spelling, including any fractional zeros.
+  } deriving (Eq, Ord, Show)
 
 -- | Strict plain decimal, without whitespace, exponent, or leading '+';
 -- response values may be zero or negative.
@@ -51,9 +56,11 @@ boundedPercentage value = do
     then Left "percentage must be at most 100 with up to 9 decimals"
     else Right decimal
 
+-- | Validate a JSON string without converting it through a floating-point number.
 instance FromJSON Decimal where
   parseJSON = withText "Decimal" $ \value ->
     either (fail . Text.unpack) pure (parseDecimal value)
 
+-- | Encode the original text as a JSON string, preserving trailing zeros.
 instance ToJSON Decimal where
   toJSON = toJSON . decimalText

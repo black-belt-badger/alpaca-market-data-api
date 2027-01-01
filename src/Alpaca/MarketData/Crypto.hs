@@ -4,6 +4,10 @@
 -- | Crypto v1beta3. Supply raw pairs such as @KIP/USD@, and encode each
 -- query value once in the transport. History has no feed or currency key.
 -- Missing pairs can be absent from any response map.
+--
+-- An RFC 3339 offset can move a decoded instant outside UTC years
+-- 0000–9999. Successful response decoding need not make a timestamp
+-- a valid request bound. Check the result of the request builder.
 module Alpaca.MarketData.Crypto
   ( CryptoLocation (..)
     -- * History
@@ -31,9 +35,18 @@ import Alpaca.MarketData.Internal
 import Alpaca.MarketData.Time (timestamp)
 import Alpaca.Models (PageToken)
 
--- | 'Us' selects Alpaca US, 'Us1' and 'Eu1' Kraken US and EU respectively.
+-- | The REST schema labels 'Us' Alpaca US and 'Us1' and 'Eu1' Kraken
+-- US and EU. The history guide describes Alpaca-only sourcing. Stream
+-- assignments may change. Treat these as location selectors without a
+-- guarantee of provenance.
 -- 'Us2' and 'Bs1' are schema values with unconfirmed service availability.
-data CryptoLocation = Us | Us1 | Us2 | Eu1 | Bs1 deriving (Eq, Show)
+data CryptoLocation
+  = Us -- ^ Select the @us@ location.
+  | Us1 -- ^ Select the @us-1@ location.
+  | Us2 -- ^ Select the @us-2@ location.
+  | Eu1 -- ^ Select the @eu-1@ location.
+  | Bs1 -- ^ Select the @bs-1@ location.
+  deriving (Eq, Show)
 
 locationText :: CryptoLocation -> Text
 locationText Us = "us"
@@ -50,15 +63,18 @@ history :: CryptoLocation -> Text -> HistoryQuery -> Maybe Timeframe
 history loc kind q frame = crypto loc [kind] <$> historyParameters Nothing q frame
 
 -- | Aggregates for one or more pairs. Limit 1–10,000 across all pairs.
+-- See t'HistoryQuery' for symbol, range, page and cursor failures.
 cryptoBarsWith :: CryptoLocation -> HistoryQuery -> Timeframe
                -> Either Text (Endpoint () (CryptoPage CryptoBar))
 cryptoBarsWith loc q frame = history loc "bars" q (Just frame)
 
 -- | Prints with trade IDs, fractional sizes and taker sides.
+-- See t'HistoryQuery' for symbol, range, page and cursor failures.
 cryptoTradesWith :: CryptoLocation -> HistoryQuery -> Either Text (Endpoint () (CryptoPage CryptoTrade))
 cryptoTradesWith loc q = history loc "trades" q Nothing
 
 -- | Best bid and ask history. Coverage can start at different dates by location.
+-- See t'HistoryQuery' for symbol, range, page and cursor failures.
 cryptoQuotesWith :: CryptoLocation -> HistoryQuery -> Either Text (Endpoint () (CryptoPage CryptoQuote))
 cryptoQuotesWith loc q = history loc "quotes" q Nothing
 
@@ -80,31 +96,41 @@ latest suffix loc pairs = do
   pure (crypto loc suffix [("symbols",symbols)])
 
 -- | Most recent minute bar for each available pair.
+-- Return 'Left' for no pairs, empty names, commas, whitespace or controls.
 cryptoLatestBars :: CryptoLocation -> [Text] -> Either Text (Endpoint () (CryptoLatest CryptoBar))
 cryptoLatestBars = latest ["latest","bars"]
 
 -- | Most recent trade for each available pair.
+-- Return 'Left' for no pairs, empty names, commas, whitespace or controls.
 cryptoLatestTrades :: CryptoLocation -> [Text] -> Either Text (Endpoint () (CryptoLatest CryptoTrade))
 cryptoLatestTrades = latest ["latest","trades"]
 
 -- | Most recent best bid and ask for each available pair.
+-- Return 'Left' for no pairs, empty names, commas, whitespace or controls.
 cryptoLatestQuotes :: CryptoLocation -> [Text] -> Either Text (Endpoint () (CryptoLatest CryptoQuote))
 cryptoLatestQuotes = latest ["latest","quotes"]
 
 -- | Most recent order book for each available pair, including both sides.
+-- Return 'Left' for no pairs, empty names, commas, whitespace or controls.
 cryptoLatestOrderbooks :: CryptoLocation -> [Text] -> Either Text (Endpoint () (CryptoLatest Orderbook))
 cryptoLatestOrderbooks = latest ["latest","orderbooks"]
 
 -- | Latest observations and bars. This route has no pagination.
+-- Return 'Left' for no pairs, empty names, commas, whitespace or controls.
 cryptoSnapshots :: CryptoLocation -> [Text] -> Either Text (Endpoint () (CryptoLatest CryptoSnapshot))
 cryptoSnapshots = latest ["snapshots"]
 
 -- | Grouped history. Feed 'cryptoPageToken' to 'nextHistoryPage' even
 -- when the map is empty. A null token is the only end marker.
-data CryptoPage a = CryptoPage
-  { cryptoRows :: Map Text [a]
-  , cryptoPageToken :: Maybe PageToken
-  } deriving (Eq, Show)
+-- The @next_page_token@ key is required. Null ends pagination. A nonempty
+-- string continues. An empty string fails decoding.
+data CryptoPage a
+  = -- | Historical observations grouped by currency pair.
+    CryptoPage
+      { cryptoRows :: Map Text [a] -- ^ Array order within each symbol. Map traversal uses key order.
+      , cryptoPageToken :: Maybe PageToken -- ^ Opaque cursor for the next request with the same filters.
+      }
+  deriving (Eq, Show)
 
 parsePage :: FromJSON a => Key -> Value -> Parser (CryptoPage a)
 parsePage key = withObject "CryptoPage" $ \o -> CryptoPage <$> o .: key <*> cursor o
@@ -117,7 +143,12 @@ instance FromJSON (CryptoPage CryptoQuote) where
   parseJSON = parsePage "quotes"
 
 -- | At most one observation or snapshot per pair, under the route's named key.
-newtype CryptoLatest a = CryptoLatest { cryptoValues :: Map Text a } deriving (Eq, Show)
+newtype CryptoLatest a
+  = -- | Latest available values keyed by pair.
+    CryptoLatest
+      { cryptoValues :: Map Text a -- ^ Latest observations keyed by currency pair.
+      }
+  deriving (Eq, Show)
 
 parseLatest :: FromJSON a => Key -> Value -> Parser (CryptoLatest a)
 parseLatest key = withObject "CryptoLatest" $ \o -> CryptoLatest <$> o .: key
@@ -134,16 +165,23 @@ instance FromJSON (CryptoLatest CryptoSnapshot) where
   parseJSON = parseLatest "snapshots"
 
 -- | A midpoint-derived bar can have zero trades. Volume can be fractional.
-data CryptoBar = CryptoBar
-  { cryptoBarTime :: UTCTime
-  , cryptoBarOpen :: Scientific
-  , cryptoBarHigh :: Scientific
-  , cryptoBarLow :: Scientific
-  , cryptoBarClose :: Scientific
-  , cryptoBarVolume :: Scientific
-  , cryptoBarTradeCount :: Int64
-  , cryptoBarVwap :: Scientific
-  } deriving (Eq, Show)
+-- Crypto bars can combine quote midpoints and trades. Even with positive
+-- volume, highs and lows need not be execution prices.
+-- These REST fields accept negative numbers within their types. Decoding
+-- alone does not establish nonnegative OHLC, volume, count or VWAP.
+data CryptoBar
+  = -- | Aggregate observations for one pair and interval.
+    CryptoBar
+      { cryptoBarTime :: UTCTime -- ^ Start of this bar in UTC. RFC 3339 input with at most nine fractional digits.
+      , cryptoBarOpen :: Scientific -- ^ Provider-reported opening price for the interval.
+      , cryptoBarHigh :: Scientific -- ^ Provider-reported high price for the interval.
+      , cryptoBarLow :: Scientific -- ^ Provider-reported low price for the interval.
+      , cryptoBarClose :: Scientific -- ^ Provider-reported closing price for the interval.
+      , cryptoBarVolume :: Scientific -- ^ Volume in the base asset.
+      , cryptoBarTradeCount :: Int64 -- ^ Number of reported trades.
+      , cryptoBarVwap :: Scientific -- ^ Volume-weighted average price for the interval.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON CryptoBar where
   parseJSON = withObject "CryptoBar" $ \o ->
@@ -151,7 +189,12 @@ instance FromJSON CryptoBar where
               <*> o .: "c" <*> o .: "v" <*> o .: "n" <*> o .: "vw"
 
 -- | Buyer (@B@), seller (@S@) or explicitly unknown (@-@).
-data TakerSide = Buyer | Seller | UnknownSide deriving (Eq, Show)
+-- Other labels fail the REST trade row. The stream retains unfamiliar text.
+data TakerSide
+  = Buyer -- ^ The buyer took liquidity.
+  | Seller -- ^ The seller took liquidity.
+  | UnknownSide -- ^ The reported taker side is unknown.
+  deriving (Eq, Show)
 instance FromJSON TakerSide where
   parseJSON = withText "TakerSide" $ \side -> case side of
     "B" -> pure Buyer
@@ -160,52 +203,74 @@ instance FromJSON TakerSide where
     _ -> fail "invalid taker side"
 
 -- | A print with the provider's 64-bit identifier and taker side.
-data CryptoTrade = CryptoTrade
-  { cryptoTradeTime :: UTCTime
-  , cryptoTradeId :: Int64
-  , cryptoTradePrice :: Scientific
-  , cryptoTradeSize :: Scientific
-  , cryptoTradeSide :: TakerSide
-  } deriving (Eq, Show)
+-- REST permits negative prices and sizes. The stream rejects them.
+data CryptoTrade
+  = -- | One execution with its taker side.
+    CryptoTrade
+      { cryptoTradeTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339 input with at most nine fractional digits.
+      , cryptoTradeId :: Int64 -- ^ Execution identifier assigned by the provider or venue.
+      , cryptoTradePrice :: Scientific -- ^ Execution price.
+      , cryptoTradeSize :: Scientific -- ^ Quantity executed in the base asset.
+      , cryptoTradeSide :: TakerSide -- ^ Side taking liquidity in this execution.
+      }
+  deriving (Eq, Show)
 instance FromJSON CryptoTrade where
   parseJSON = withObject "CryptoTrade" $ \o ->
     CryptoTrade <$> timestamp o <*> o .: "i" <*> o .: "p" <*> o .: "s" <*> o .: "tks"
 
 -- | Bid and ask sizes are expressed in the base asset.
-data CryptoQuote = CryptoQuote
-  { cryptoQuoteTime :: UTCTime
-  , cryptoBidPrice :: Scientific
-  , cryptoBidSize :: Scientific
-  , cryptoAskPrice :: Scientific
-  , cryptoAskSize :: Scientific
-  } deriving (Eq, Show)
+-- REST permits negative prices and sizes. The stream rejects them.
+data CryptoQuote
+  = -- | Bid and ask for a pair at the observation time.
+    CryptoQuote
+      { cryptoQuoteTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339 input with at most nine fractional digits.
+      , cryptoBidPrice :: Scientific -- ^ Quoted buying price.
+      , cryptoBidSize :: Scientific -- ^ Quantity available at the bid in the base asset.
+      , cryptoAskPrice :: Scientific -- ^ Quoted selling price.
+      , cryptoAskSize :: Scientific -- ^ Quantity available at the ask in the base asset.
+      }
+  deriving (Eq, Show)
 instance FromJSON CryptoQuote where
   parseJSON = withObject "CryptoQuote" $ \o ->
     CryptoQuote <$> timestamp o <*> o .: "bp" <*> o .: "bs" <*> o .: "ap" <*> o .: "as"
 
 -- | Price and size at one book level.
-data BookLevel = BookLevel { levelPrice :: Scientific, levelSize :: Scientific }
+-- REST decoding permits negative price or size. Stream levels reject both.
+data BookLevel
+  = -- | Price and quantity at one level.
+    BookLevel
+      { levelPrice :: Scientific -- ^ Price of this level in the quote currency.
+      , levelSize :: Scientific -- ^ Quantity available at this price.
+      }
   deriving (Eq, Show)
 instance FromJSON BookLevel where
   parseJSON = withObject "BookLevel" $ \o -> BookLevel <$> o .: "p" <*> o .: "s"
 
 -- | Both arrays are required. Preserve empty sides and the order of levels.
-data Orderbook = Orderbook
-  { bookTime :: UTCTime
-  , bookBids :: [BookLevel]
-  , bookAsks :: [BookLevel]
-  } deriving (Eq, Show)
+-- Validate the sign of each price and size before using this REST snapshot.
+data Orderbook
+  = -- | Bid and ask levels for a single pair.
+    Orderbook
+      { bookTime :: UTCTime -- ^ UTC time of the book snapshot. RFC 3339, at most nine fractional digits.
+      , bookBids :: [BookLevel] -- ^ Buy levels keyed or listed by price.
+      , bookAsks :: [BookLevel] -- ^ Sell levels keyed or listed by price.
+      }
+  deriving (Eq, Show)
 instance FromJSON Orderbook where
   parseJSON = withObject "Orderbook" $ \o -> Orderbook <$> timestamp o <*> o .: "b" <*> o .: "a"
 
 -- | Components may be absent. A present component must be a complete row.
-data CryptoSnapshot = CryptoSnapshot
-  { cryptoLatestTrade :: Maybe CryptoTrade
-  , cryptoLatestQuote :: Maybe CryptoQuote
-  , cryptoMinuteBar :: Maybe CryptoBar
-  , cryptoDailyBar :: Maybe CryptoBar
-  , cryptoPrevDailyBar :: Maybe CryptoBar
-  } deriving (Eq, Show)
+-- Known component keys may be absent. An explicit JSON null fails.
+data CryptoSnapshot
+  = -- | Available trades, quotes and bars for one pair.
+    CryptoSnapshot
+      { cryptoLatestTrade :: Maybe CryptoTrade -- ^ Most recent available trade.
+      , cryptoLatestQuote :: Maybe CryptoQuote -- ^ Most recent available quote.
+      , cryptoMinuteBar :: Maybe CryptoBar -- ^ Most recent available one-minute bar.
+      , cryptoDailyBar :: Maybe CryptoBar -- ^ Available daily bar.
+      , cryptoPrevDailyBar :: Maybe CryptoBar -- ^ Previous trading day's bar.
+      }
+  deriving (Eq, Show)
 instance FromJSON CryptoSnapshot where
   parseJSON = withObject "CryptoSnapshot" $ \o ->
     CryptoSnapshot <$> o .:! "latestTrade" <*> o .:! "latestQuote" <*> o .:! "minuteBar"

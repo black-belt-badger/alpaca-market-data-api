@@ -12,7 +12,12 @@ module for your family. `HistoryQuery` carries symbols, start, end, limit,
 sort and token. `defaultHistory symbols` omits optional filters. Use
 `DateOnly` or `AtUTC` for either inclusive boundary and for `updated_since`.
 Dates stay dates on the wire and compare as midnight UTC locally. Use fixed
-bounds when resuming. `Asc` and `Desc` select chronological order.
+bounds when resuming. The shared sort default is ascending, except for
+news which defaults to descending update time. On symbol-first routes,
+`Asc` and `Desc` select time order within each symbol. A new symbol can
+start earlier than the previous symbol ended. Grouped pages keep array
+order within a symbol. Traversing the map uses key order, so flattening
+it cannot recover cross-symbol wire order.
 
 * Crypto and option history accept 1–10,000 rows per page across all
   symbols, default 1,000. Bar intervals are 1–59 minutes, 1–23 hours, one
@@ -22,13 +27,18 @@ bounds when resuming. `Asc` and `Desc` select chronological order.
   timeframe and news switches. For snapshots and chains use
   `nextSnapshotPage`, keeping the contracts or underlying and filters fixed.
   An empty result can have a continuation. A null cursor ends traversal.
-  Missing or empty cursors fail decoding. Callers must bound the number of
+  Strict pages reject missing and empty cursors. Callers must bound the number of
   requests and detect repeated tokens.
 * The original `cryptoBars`, `cryptoQuotes`, `cryptoTrades`, `optionBars` and
   `optionTrades` still take `MarketQuery` and decode the more permissive
-  shared pages. Use the `With` builders for date bounds and family-specific
+  shared pages. These require the cursor key but accept an empty string.
+  Inspect `symbolPageToken` first. The legacy helper treats an empty string
+  like null and can stop on malformed input. Use the `With` builders for date bounds and family-specific
   required fields. `newsArticles` and `nextNewsPage` still take `NewsQuery`.
   Both news interfaces validate the same article schema.
+
+Redact [page tokens](../src/Alpaca/Models.hs) before logging.
+Derived `Show` can expose them inside queries, pages and endpoints.
 
 ## Operation matrix
 
@@ -105,7 +115,9 @@ boundary qualifies. Chains take one underlying and return contract keys.
 Start with `defaultChainFilters`. Select `Call` or `Put`, inclusive strike or
 date bounds, an exact expiration and a root symbol independently. An exact
 date must satisfy any given bounds. Greeks and implied volatility can be
-omitted independently. When available, Greeks include delta, gamma, theta,
+omitted independently. Missing calculations alone do not prove a denial.
+Check the quote sides, availability of an underlying SIP trade, same-day
+expiry and whether implied volatility could be solved. When available, Greeks include delta, gamma, theta,
 vega and rho.
 
 ### Alpaca.MarketData.News

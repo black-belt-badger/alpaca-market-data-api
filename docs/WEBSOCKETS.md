@@ -20,8 +20,9 @@ The separate BOATS-derived feed runs from 8 p.m. to 4 a.m. ET.
 The [real-time indicative description](https://docs.alpaca.markets/us/docs/245-trading-for-trading-api)
 applies to REST latest quotes. On this socket, the quote subscription was
 acknowledged. Quote characteristics and timing remain unverified.
-Derived overnight trades are delayed by 15 minutes
-and adjusted to the spread. See [the feed description](https://docs.alpaca.markets/us/docs/historical-stock-data-1).
+The [historical feed description](https://docs.alpaca.markets/us/docs/historical-stock-data-1)
+describes a 15-minute delay and spread adjustment for derived overnight
+trades. Neither behavior was verified on the socket.
 Silence cannot establish a feed restriction.
 
 | Feed | Production path | Channel group | Baseline acknowledgement |
@@ -57,7 +58,8 @@ retain SIP, BOATS and OPRA, which `newSession` excludes from Basic.
    the connection. Enforce the 10-second authentication deadline even
    during silence with `authenticationTimedOut` and `sessionPhase`.
 3. After `Authenticated`, call `nextSubscription`. Send the one returned
-   command, keep its new state and wait for `Acknowledged`. Check
+   command, keep its new state and handle intervening data until a
+   snapshot, refusal or disconnect. After `Acknowledged`, check
    `converged`, or call `nextSubscription` again. `Right Nothing` by
    itself can also mean waiting or blocked. `subscriptions` exposes both
    `desiredSubscriptions` and the last `acknowledgedSubscriptions`.
@@ -66,11 +68,13 @@ retain SIP, BOATS and OPRA, which `newSession` excludes from Basic.
    set on stocks. Future channel arrays are retained without commanding
    them. An unexpected or partial snapshot fails the transition.
 4. Replace intent with `setSubscriptions` at any time. The outstanding
-   command still requires its original snapshot. For a switch from WK
+   command stays pending until a matching snapshot, refusal or
+   disconnect. For a switch from WK
    to UP, remove WK, confirm removal, then add UP. An `UpdateRejected`
-   (400, 405, 410, 413 or 414 during an update) preserves the last
+   (400, 405, 410, 413 or 414 during an update) clears the pending
+   command without a snapshot and preserves the last
    confirmed set. Inspect `updateRejection`. The block on changes survives
-   reconnection until an explicit decision with `setSubscriptions`.
+   reconnection until a successful call to `setSubscriptions`.
    A `SessionFailed` terminates this connection.
    `classifyProtocolError` and `retryDisposition` distinguish credentials,
    entitlement, limits, timeout, slow readers and provider errors.
@@ -83,14 +87,16 @@ retain SIP, BOATS and OPRA, which `newSession` excludes from Basic.
    available. The application controls timeouts, retries, cancellation,
    backpressure and connection budgets. Many accounts allow only one
    connection per user per endpoint. Never retry rejected credentials or
-   entitlements automatically.
+   entitlements automatically. For a stock rename, subscribe to the
+   new ticker. Historical mapping can lag the change. Check coverage
+   under both names and keep the gap visible until reconciled.
 
 The session requires one control per message or a nonempty data batch.
 Malformed known events reject the entire batch. Duplicate object keys
 fail decoding. The JSON decoder caps the absolute value of an explicit
 numeric exponent at 10,000 to prevent integer wraparound. Unknown tags are
-`UnknownEvent`. `DataEvent Matched` means a known channel and symbol
-in the last confirmed snapshot. `Unsolicited` includes data arriving
+`UnknownEvent`. A known payload is `Matched` if its channel in the
+last confirmed snapshot contains a wildcard or a matching symbol. `Unsolicited` includes data arriving
 before the first snapshot or for a different symbol. A pending removal
 still uses the old snapshot. For news any listed symbol can match and a
 wildcard includes stories without symbols. The application reassembles
@@ -114,7 +120,28 @@ order, the Basic budgets or the negotiated transport.
   can reflect quote midpoints. Pass `Nothing` to `applyOrderbook` at
   startup and after a gap, waiting for `r=true`. Keep a separate book
   per feed and symbol. Each level replaces its size, zero deletes and a
-  reset replaces both sides.
+  reset replaces both sides. A reset before the first acknowledgement
+  can be unsolicited. If discarded, a later matched delta cannot initialize
+  the book. Wait for a new reset or make an explicit resubscription
+  decision. Discard old levels on acknowledged removal too. A re-added
+  symbol needs a fresh reset, even on the same connection. Repeating
+  the same intent can be a no-op. Remove the subscription, wait for
+  its acknowledgement, then add it back and await confirmation, or
+  reconnect. If the replacement reset is also early and discarded,
+  report the gap. Keep the book uninitialized until a usable reset.
+  A wildcard covers every pair. Removing a named pair cannot override
+  it. Remove the wildcard and await confirmation, invalidating all its
+  books, before restoring it or subscribing to explicit pairs. A fresh
+  connection also requires fresh books.
+  To stage an early reset, first confirm any required removal. Start
+  staging only after sending the command that adds book coverage for
+  the pair. Keep the reset and consecutive deltas in wire order, isolated
+  by connection, feed and symbol. Bound time, message count and bytes.
+  Publish only when the acknowledgement for that addition confirms
+  coverage of the pair and intent is unchanged. An early frame alone
+  cannot identify the command. Discard staging and report a gap on
+  uncertain attribution, refusal, mismatch, changed intent, invalid
+  data, overflow or disconnect.
 - [Options](https://docs.alpaca.markets/us/docs/real-time-option-data)
   use `trades/t` and `quotes/q`. Send `Content-Type: application/msgpack`.
   Both directions, including authentication and controls, are binary.
@@ -123,15 +150,19 @@ order, the Basic budgets or the negotiated transport.
   extension −1 in `t`. The 32-bit form uses unsigned seconds, 64-bit packs
   30 nanosecond bits above 34 seconds bits and 96-bit uses nanoseconds
   followed by signed seconds. Extension values become UTC strings in the
-  parsed object. Both forms require a UTC year in 0000–9999 after
-  conversion. Invalid nanos, other extension
+  parsed object. Timestamp extensions and known trade and quote time
+  strings require UTC years 0000–9999 after conversion. Unknown tags
+  retain string fields without the typed timestamp or precision checks. Invalid nanos, other extension
   types, non-finite floats, binary blobs, duplicate keys, nesting deeper
   than 64 and trailing bytes fail. Floats retain their decimal round-trip
   value, not their wire bits. Actual indicative timestamp representation
   still needs a separately authorized event check by the maintainer.
 - [News](https://docs.alpaca.markets/us/docs/streaming-real-time-news)
-  uses `news/n`. Keep the ID and update time together to distinguish
-  revisions. Content may be empty or HTML. Treat it as untrusted text.
+  uses `news/n`. Group revisions by article ID. The typed update time
+  truncates fractions after twelve digits, so two revisions can share
+  the same typed key. Compare the original timestamp text and payload
+  in the parsed event before discarding duplicates. Article content can
+  be empty or HTML. Treat it as untrusted text.
 - [Kalshi](https://docs.alpaca.markets/us/docs/real-time-event-contract-data)
   uses `trades/t` and `quotes/q`, without bars. Keep contract symbols
   opaque and case-sensitive. `kalshiYesPrice` is the YES price even for
@@ -141,7 +172,9 @@ order, the Basic budgets or the negotiated transport.
 
 Use `Events.decodeTypedFrame` for stock, test, crypto and Kalshi,
 `News.decodeNewsFrame` for articles and `Options.decodeOptionFrame`
-for binary options. The session routes among these and preserves extra
-fields structurally. See [the matrix tests](../test/WebSocketSpec.hs),
+for MessagePack option frames. Known and unknown data events retain
+supported extra fields in the parsed value. Success and error controls
+discard extra fields. Subscription controls decode each field other
+than `T` as a channel array. Session notices expose typed results. See [the matrix tests](../test/WebSocketSpec.hs),
 [fixture provenance](FIXTURE-PROVENANCE.md) and the
 [protocol](https://docs.alpaca.markets/us/docs/streaming-market-data).

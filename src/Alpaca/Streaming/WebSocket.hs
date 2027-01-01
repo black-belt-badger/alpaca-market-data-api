@@ -31,7 +31,9 @@ import Alpaca.Streaming.Session
 
 -- | Message payloads, excluding WebSocket headers. Outbound authentication
 -- frames contain secrets, so there is deliberately no 'Show' instance.
-data Frame = JsonFrame ByteString | MessagePackFrame ByteString
+data Frame
+  = JsonFrame ByteString -- ^ JSON message bytes.
+  | MessagePackFrame ByteString -- ^ Binary MessagePack bytes.
 
 -- | HTTP handshake header for the encoding selected by this session.
 contentType :: StreamFeed -> (Text, Text)
@@ -41,28 +43,40 @@ contentType feed = ("Content-Type", case streamEncoding feed of
 
 -- | The parsed value beside a payload in 'DataEvent' retains extra fields.
 data Payload
-  = Market MarketPayload
-  | Article StreamingNews
-  | OptionTradeData OptionTrade
-  | OptionQuoteData OptionQuote
+  = Market MarketPayload -- ^ A market update, including crypto and event contracts.
+  | Article StreamingNews -- ^ A news story or revision.
+  | OptionTradeData OptionTrade -- ^ A reported option execution.
+  | OptionQuoteData OptionQuote -- ^ An option bid and ask update.
   deriving (Eq, Show)
 
 -- | Compare against the last full acknowledgement, even during an update.
 -- Automatic stock trade events match the trades subscription.
-data Delivery = Matched | Unsolicited deriving (Eq, Show)
+-- News matches if any article symbol is acknowledged or if the wildcard
+-- is acknowledged. Symbol-less articles match only the wildcard.
+data Delivery
+  = Matched -- ^ Matches the confirmed subscriptions.
+  | Unsolicited -- ^ Does not match the confirmed subscriptions.
+  deriving (Eq, Show)
 
 -- | Only 'DataEvent' with 'Matched' represents known, subscribed data.
 -- Acknowledgement establishes the active set, which can still differ from
 -- intent if the caller changed it while a command was in flight.
+-- For a valid session and connection age, the following rules apply only
+-- to a decoded batch containing a single provider error and nothing else.
+-- During a pending update, codes 400, 405, 410, 413 and 414 produce
+-- 'UpdateRejected'. The session retains its last confirmed snapshot.
+-- This does not verify subsequent delivery on the socket. Call 'setSubscriptions' to resolve the refusal before
+-- sending another change. Other codes such as 406 produce 'SessionFailed',
+-- as does any provider error outside an update.
 data SessionEvent
-  = Connected
-  | Authenticated
-  | Acknowledged
-  | UpdateRejected ProtocolProblem
-  | SessionFailed ProtocolProblem
-  | PossibleGap
-  | DataEvent Delivery Payload Value
-  | UnknownEvent Text Value
+  = Connected -- ^ The provider sent its welcome message.
+  | Authenticated -- ^ The provider accepted authentication.
+  | Acknowledged -- ^ The provider confirmed the subscription snapshot.
+  | UpdateRejected ProtocolProblem -- ^ A subscription change failed.
+  | SessionFailed ProtocolProblem -- ^ The session failed with a protocol error.
+  | PossibleGap -- ^ Updates may be missing. Discard local books and require a fresh reset.
+  | DataEvent Delivery Payload Value -- ^ Delivery classification, decoded payload and original parsed value.
+  | UnknownEvent Text Value -- ^ A new tag with its parsed payload.
   deriving (Eq, Show)
 
 data Pending
@@ -93,8 +107,63 @@ converged :: BasicSession -> Bool
 converged (Session SessionReady Idle state Nothing) = subscriptionsConverged state
 converged _ = False
 
--- | Start at 'AwaitingWelcome'. Restricted feeds are available only
--- through the plan-independent low-level builders.
+-- | Start at 'AwaitingWelcome' with 'StreamTest' or a feed in
+-- 'basicProductionFeeds'. Other feeds return 'Left'. Empty intent is
+-- allowed. Nonempty intent must pass 'subscriptionMessage' validation.
+-- For stocks, use at most 30 distinct symbols across all channels and
+-- no wildcard. Use at most 200 indicative option quote symbols. Only
+-- @FAKEPACA@ is valid on the test feed. Violations return 'Left'.
+--
+-- Offline example with @OverloadedStrings@. Import @Text@ from "Data.Text",
+-- "Alpaca.Streaming.MarketData" and "Alpaca.Streaming.WebSocket". Pass
+-- dummy credentials, welcome and authentication messages, then a short
+-- list of synthetic messages ending with a subscription reply or EOF.
+-- This offline walk uses a fixed connection age and discards outgoing
+-- frames. A transport sends them once and measures actual elapsed time.
+-- Keep reading through early data. The example collects these events for
+-- inspection. An application can handle them as they arrive. Acknowledgement
+-- ends the fixture with a simulated disconnect. Exhaustion also disconnects.
+-- Inspect 'Right' for 'SessionFailed' and 'UpdateRejected' as well as a gap.
+-- This short fixture returns only 'Left' on a malformed later message and
+-- loses its accumulated list. In a transport, handle successful frames as
+-- they arrive. Keep their results outside the next call, discard the failed
+-- connection and surface 'PossibleGap' via 'disconnect' on the last good state.
+--
+-- @
+-- walkBars :: Text -> Text -> Frame -> Frame -> [Frame] -> Either Text (BasicSession, [SessionEvent])
+-- walkBars key secret welcome accepted replies = do
+--   start <- newSession StockIex [(Bars, [\"AAPL\"])]
+--   step start welcome Connected login
+--   where
+--     login ready = do
+--       (pending, _) <- authenticate 1 key secret ready
+--       step pending accepted Authenticated subscribe
+--     subscribe active = do
+--       command <- nextSubscription active
+--       case command of
+--         Nothing -> Left \"expected a subscription command\"
+--         Just (sent, _) -> wait sent [] replies
+--     wait session seen [] = finish session seen
+--     wait session seen (frame : rest) = do
+--       (updated, events) <- receiveFrame 1 frame session
+--       let accumulated = seen ++ events
+--       case events of
+--         [Acknowledged] -> finish updated accumulated
+--         [UpdateRejected _] -> Right (updated, accumulated)
+--         [SessionFailed _] -> Right (updated, accumulated)
+--         _ -> wait updated accumulated rest
+--     finish session seen =
+--       let (reset, gap) = disconnect session in Right (reset, seen ++ [gap])
+--     step session frame expected proceed = do
+--       (updated, events) <- receiveFrame 1 frame session
+--       if events == [expected] then proceed updated else Right (updated, events)
+-- @
+-- A lone wildcard on Kalshi can pass local validation. The provider
+-- rejects it with code 405 when the subscription has a symbol limit.
+-- Choose explicit contract symbols.
+-- Kalshi stream symbols use uppercase letters, digits, dashes and
+-- periods. Local checks do not enforce this full provider grammar.
+-- For example, lowercase can pass locally and receive stream code 400.
 newSession :: StreamFeed -> [(StreamChannel, [Text])] -> Either Text BasicSession
 newSession feed channels = do
   unless (feed == StreamTest || feed `elem` basicProductionFeeds) $
@@ -118,8 +187,11 @@ checkLimits state
     symbols = Set.unions (Map.elems target)
 
 -- | Replace all intent. An empty list clears it. An explicit decision
--- here releases a rejected update. A pending command still needs its own
--- acknowledgement before any subsequent command can be sent.
+-- here releases a rejected update. Invalid selections return 'Left' under
+-- the same rules as 'newSession'. Changing intent does not cancel a pending
+-- command. Wait for its snapshot or refusal. After 'UpdateRejected', a
+-- successful call here clears the refusal without requiring a snapshot
+-- for the refused command.
 setSubscriptions :: [(StreamChannel, [Text])] -> BasicSession -> Either Text BasicSession
 setSubscriptions channels (Session phase pending state _) = do
   updated <- setDesiredSubscriptions channels state
@@ -128,7 +200,10 @@ setSubscriptions channels (Session phase pending state _) = do
 
 -- | After 'Connected', issue exactly one sensitive frame. Discard its
 -- bytes after sending. The caller must enforce 'authenticationDeadline'
--- also when no messages arrive.
+-- also when no messages arrive. A repeated or out-of-phase call returns
+-- 'Left', as does a connection age outside [0,10) seconds, a blank key or
+-- secret, or a control character in either. Local encoding cannot establish
+-- whether the provider will accept the credentials.
 authenticate :: NominalDiffTime -> Text -> Text -> BasicSession -> Either Text (BasicSession, Frame)
 authenticate elapsed key secret (Session AwaitingAuthentication Idle state held) = do
   when (elapsed < 0 || elapsed >= authenticationDeadline) $ Left "outside authentication window"
@@ -164,9 +239,15 @@ disconnect :: BasicSession -> (BasicSession, SessionEvent)
 disconnect (Session _ _ state held) =
   (Session AwaitingWelcome Idle (resetOnDisconnect state) held, PossibleGap)
 
--- | Process one nonempty data batch or a single control. Provider refusals
--- are typed events. A malformed or out-of-order frame fails atomically.
--- Treat 'Left' as a protocol failure and discard the connection.
+-- | Process a complete message. A 'Left' returns no partial events or
+-- updated session. Discard that connection. A 'Right' can still contain
+-- 'SessionFailed'. After decoding, a lone provider error takes precedence
+-- over an expired authentication deadline. Otherwise, when authentication
+-- has timed out, report the terminal timeout before checking batch order,
+-- even for an unexpected control or an empty decoded batch.
+-- Success, subscription and error controls must each arrive alone.
+-- After the timeout check, mixing a control with data or another control
+-- fails the whole batch. No partial data events are returned.
 receiveFrame :: NominalDiffTime -> Frame -> BasicSession
              -> Either Text (BasicSession, [SessionEvent])
 receiveFrame elapsed frame session@(Session phase pending state held)

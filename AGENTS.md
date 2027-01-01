@@ -29,3 +29,22 @@ here. Record changes or withdrawals both here and on the issue.
 
 The [public Market Data Demo ownership guidance](https://github.com/black-belt-badger/alpaca-market-data-demo/blob/989f59d1ab25b585c4be523a5fa8ddb006b95ebb/AGENTS.md#human-decisions-and-agent-reviews)
 records the same approval boundaries for the downstream Demo.
+
+## Haskell conventions
+
+Use two spaces, explicit library exports and top-level signatures. Keep types on
+record fields. Document public operations, constructors, selectors and unusual
+instances where defined, including names re-exported by other modules. Give
+examples with public imports. Record units, time zones, precision, defaults,
+validation and errors where they affect the caller.
+
+Keep contracts and state transitions pure. The Client owns connections and
+retry timing. The Demo owns terminal output. Validate external input before
+use, preserve typed failures and never log authentication bytes or cursors.
+Describe the difference between selecting a feed and having access to it.
+
+Run the locked package checks with forced Hpack and
+`-Wmissing-signatures -Werror`. Render Haddock and Hoogle. Compare the public
+surface against the base revision, including field and constructor docs that
+the module coverage totals can miss. Compile examples outside the source tree
+and test the installed caller with synthetic data.

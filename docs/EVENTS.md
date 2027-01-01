@@ -122,6 +122,8 @@ are `capital_gains_distribution`, `cash_dividend`, `cash_merger`,
    an object or an ordered array. Unknown types and malformed known events
    fail the record. Stop on errors. `finishSSE` flags truncated data at
    EOF. The transport must bound input and handle cancellation.
+   Log the failure category without the raw record. Its printed form
+   can expose the SSE ID and a JSON cursor even when decoding fails.
 3. Match `Insert`, `Update` or `Delete`. `ca.id` identifies the action.
    `event_id` is a fresh uppercase ULID for each emission. Persist the
    checkpoint returned by `processEvent` together with each successful
@@ -131,8 +133,40 @@ are `capital_gains_distribution`, `cash_dividend`, `cash_merger`,
    bounded timestamp replay this repeats the original time window.
    For ID replay it sets the reconnect header. `processEvent` skips
    emissions up to and including the saved checkpoint in the same
-   ordered stream. Two updates to one action therefore both survive.
-   Start a new checkpoint when switching selections.
+   ordered stream. Distinct increasing IDs can represent updates to
+   the same action.
+   Start a new checkpoint when switching selections. Before the first
+   successful checkpoint, retain the original selection across a dropped
+   connection, malformed record or callback failure. Switching to
+   `liveActions` can skip history. Once a checkpoint exists, resuming
+   unbounded `Since` replaces its time query with the inclusive
+   `Last-Event-Id` header. A clean EOF alone cannot prove completion.
+   Live-only without a checkpoint starts at new emissions on reconnect.
+   An event lost before the first successful callback can remain missing.
+5. Keep the original selection, even when resuming by ID. The pure
+   decoder and fold do not receive that selection. Check every fresh
+   event against the requested region, types and effective replay bounds.
+   Validate a restored timestamp selection before converting it to ID
+   replay. Check the original time bounds even when the resumed request
+   omits them. For ID replay, an explicit `Last-Event-Id` replaces
+   `since_id` as the inclusive lower bound, even if earlier. Still check
+   the inclusive `until_id` when supplied. Reject mismatches without moving the checkpoint.
+   The Client checks fresh emissions before delivery using typed times.
+   Fractions truncate after twelve digits. An emission just beyond an
+   inclusive upper bound can compare equal to it, even at a whole second.
+   For an exact check, validate the original JSON time before decoding.
+   The Client callback receives the truncated time.
+   A synchronous callback failure or malformed record returns to the
+   caller. Asynchronous cancellation propagates without an action result
+   and can interrupt between an external write and a checkpoint update.
+   Restart from durable application state and make repeated effects safe.
+
+For bounded replay the Client recognizes the terminal ID or a complete
+length-delimited or chunked HTTP response with clean SSE framing.
+An ambiguous socket EOF is a gap. Retain the last successful checkpoint.
+Do not rely on redelivery of an expired event. Redact raw `EventId`
+values even inside printed subscriptions, requests and action events.
+See [the replay types](../src/Alpaca/Streaming/CorporateActions.hs).
 
 ## Offline evidence and scope
 

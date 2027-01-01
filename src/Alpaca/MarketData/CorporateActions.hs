@@ -28,42 +28,59 @@ import Alpaca.MarketData.Internal
 import Alpaca.MarketData.Time (dayText)
 import Alpaca.Models (PageToken (..))
 
--- | 'Complete' still includes already processed actions with incomplete
--- information. 'AllData' also requests early, unprocessed records.
-data DataQuality = Complete | AllData deriving (Eq, Show)
+-- | Filtering by completeness is separate from processing status.
+-- Processed actions can lack fields. An unprocessed action with all
+-- required fields can also pass the default filter.
+data DataQuality
+  = Complete -- ^ Exclude only unprocessed actions still missing required fields.
+  | AllData -- ^ Include matching records regardless of field completeness.
+  deriving (Eq, Show)
 
 -- | Filters on the inclusive processing date range. Both bounds default
 -- to today, region to 'US' and quality to 'Complete'. Empty lists omit a filter.
-data ActionFilters = ActionFilters
-  { actionSymbols :: [Text]
-  , actionCusips :: [Text]
-  , actionTypes :: [ActionType]
-  , actionRegion :: Maybe Region
-  , actionStart :: Maybe Day
-  , actionEnd :: Maybe Day
-  , actionQuality :: Maybe DataQuality
-  } deriving (Eq, Show)
+data ActionFilters
+  = -- | Restrict actions by security and processing attributes.
+    ActionFilters
+      { actionSymbols :: [Text] -- ^ Restrict the search to these security symbols.
+      , actionCusips :: [Text] -- ^ Restrict the search to these CUSIP identifiers.
+      , actionTypes :: [ActionType] -- ^ Action categories to include. Empty omits the filter.
+      , actionRegion :: Maybe Region -- ^ Geographic filter. Omission selects US actions.
+      , actionStart :: Maybe Day -- ^ First included processing day. Defaults to today.
+      , actionEnd :: Maybe Day -- ^ Last included processing day. Defaults to today.
+      , actionQuality :: Maybe DataQuality -- ^ Completeness filter. Even 'Complete' can include unprocessed records.
+      }
+  deriving (Eq, Show)
 
 -- | Omit all filter parameters.
 defaultActionFilters :: ActionFilters
 defaultActionFilters = ActionFilters [] [] [] Nothing Nothing Nothing Nothing
 
 -- | An ID lookup excludes every filter, including CUSIPs and quality.
-data Selection = ByIds (NonEmpty ActionId) | ByFilters ActionFilters deriving (Eq, Show)
+data Selection
+  = ByIds (NonEmpty ActionId) -- ^ Select actions by a nonempty collection of identifiers.
+  | ByFilters ActionFilters -- ^ Select actions by security, processing date and other filters.
+  deriving (Eq, Show)
 
 -- | Limit (1–1,000, default 100), page token and order apply to the entire selection.
-data ActionQuery = ActionQuery
-  { actionSelection :: Selection
-  , actionLimit :: Maybe Int
-  , actionPageToken :: Maybe PageToken
-  , actionSort :: Maybe Sort
-  } deriving (Eq, Show)
+-- The documented sort default is ascending.
+data ActionQuery
+  = -- | Combine a selection with ordering and pagination.
+    ActionQuery
+      { actionSelection :: Selection -- ^ Select specific identifiers or a set of filters.
+      , actionLimit :: Maybe Int -- ^ Maximum results requested per page, subject to the route limit.
+      , actionPageToken :: Maybe PageToken -- ^ Opaque cursor from the preceding response.
+      , actionSort :: Maybe Sort -- ^ Requested result ordering. Omission leaves the default to the service.
+      }
+  deriving (Eq, Show)
 
 -- | Use server defaults. Set explicit dates before paging across midnight.
 defaultActionQuery :: ActionQuery
 defaultActionQuery = ActionQuery (ByFilters defaultActionFilters) Nothing Nothing Nothing
 
 -- | Describe @GET /v1/corporate-actions@ with unescaped query values.
+-- Reject a limit outside 1–1,000 or an empty cursor. For filters, also
+-- reject reversed dates, years outside 0000–9999 and empty symbols or
+-- CUSIPs or those containing commas, whitespace or control characters.
 corporateActions :: ActionQuery -> Either Text (Endpoint () ActionPage)
 corporateActions q = do
   selection <- case actionSelection q of
@@ -88,12 +105,18 @@ corporateActions q = do
 
 -- | Only groups present on the wire appear in the map. Unknown groups
 -- are retained separately. Known groups always require typed rows.
-data ActionPage = ActionPage
-  { actionGroups :: Map ActionType [CorporateAction Scientific]
-  , otherActionGroups :: Object
-  , actionNextToken :: Maybe PageToken
-  } deriving (Eq, Show)
+-- The @next_page_token@ key is required. Null ends pagination. A nonempty
+-- string continues. An empty string fails decoding.
+data ActionPage
+  = -- | Separate recognized action groups from unfamiliar groups.
+    ActionPage
+      { actionGroups :: Map ActionType [CorporateAction Scientific] -- ^ Recognized actions grouped by type.
+      , otherActionGroups :: Object -- ^ Unrecognized action groups retained for inspection.
+      , actionNextToken :: Maybe PageToken -- ^ Continuation cursor, absent when the result is complete.
+      }
+  deriving (Eq, Show)
 
+-- | Decode recognized action groups by type. Preserve other groups separately.
 instance FromJSON ActionPage where
   parseJSON = withObject "ActionPage" $ \o -> do
     groups <- o .: "corporate_actions"
@@ -105,6 +128,8 @@ instance FromJSON ActionPage where
 
 -- | Resume even when all action groups are empty. The caller budgets
 -- requests and checks for repeated tokens.
+-- An absent cursor and an empty token both return 'Nothing'. Strict page
+-- decoding rejects empty strings. Check separately restored cursors first.
 nextActionPage :: ActionPage -> ActionQuery -> Maybe ActionQuery
 nextActionPage page q = do
   token <- actionNextToken page

@@ -39,15 +39,28 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Alpaca.Streaming.Fields (invalidSymbol)
 
-data StreamEnvironment = Production | Sandbox deriving (Eq, Show)
+-- | WebSocket host selection. Sandbox access depends on the account.
+data StreamEnvironment
+  = Production -- ^ Use the production stream host.
+  | Sandbox -- ^ Use the sandbox stream host where available.
+  deriving (Eq, Show)
 
 -- | Feed names are versioned: stocks, crypto, option and news paths
 -- do not share one universal version.
 data StreamFeed
-  = StockSip | StockIex | StockDelayedSip | StockBoats | StockOvernight
-  | CryptoUs | CryptoUs1 | CryptoEu1
-  | OptionOpra | OptionIndicative
-  | StreamNews | StreamKalshi | StreamTest
+  = StockSip -- ^ Real-time consolidated stocks, subject to entitlement.
+  | StockIex -- ^ Stock updates from IEX.
+  | StockDelayedSip -- ^ Consolidated stocks with a 15-minute delay.
+  | StockBoats -- ^ Direct Blue Ocean ATS stream, subject to entitlement.
+  | StockOvernight -- ^ Derived overnight stock feed.
+  | CryptoUs -- ^ Crypto stream at @us@.
+  | CryptoUs1 -- ^ Crypto stream at @us-1@.
+  | CryptoEu1 -- ^ Crypto stream at @eu-1@.
+  | OptionOpra -- ^ Official options feed requiring entitlement.
+  | OptionIndicative -- ^ Indicative option stream using MessagePack.
+  | StreamNews -- ^ Real-time news articles and revisions.
+  | StreamKalshi -- ^ Kalshi contract quotes and trades.
+  | StreamTest -- ^ Synthetic test stream for FAKEPACA.
   deriving (Eq, Show)
 
 -- | Observed Basic paths. A supported wire contract does not establish
@@ -58,15 +71,23 @@ basicProductionFeeds =
   , OptionIndicative, StreamNews, StreamKalshi
   ]
 
-data StreamEncoding = JsonOrMsgPack | MsgPackOnly
+-- | Wire formats offered by the feed. Supply each batch as one
+-- complete, reassembled WebSocket message.
+-- The Basic session in "Alpaca.Streaming.WebSocket" selects JSON when
+-- available and decodes binary frames only for options.
+data StreamEncoding
+  = JsonOrMsgPack -- ^ JSON text or binary MessagePack.
+  | MsgPackOnly -- ^ Binary MessagePack required.
   deriving (Eq, Show)
 
+-- | Describe the provider formats. Use the Basic session’s @contentType@ for its choice.
 streamEncoding :: StreamFeed -> StreamEncoding
 streamEncoding OptionOpra = MsgPackOnly
 streamEncoding OptionIndicative = MsgPackOnly
 streamEncoding _ = JsonOrMsgPack
 
--- | The publicly documented always-on test stream has a production host.
+-- | Build the stream URL. 'Sandbox' rejects both 'StreamTest' and
+-- 'StreamKalshi'. A URL alone does not establish access to a feed.
 streamUrl :: StreamEnvironment -> StreamFeed -> Either Text Text
 streamUrl Sandbox StreamTest = Left "test stream has no documented sandbox URL"
 streamUrl Sandbox StreamKalshi = Left "event contracts have no Market Data sandbox stream"
@@ -95,12 +116,25 @@ streamPath StreamTest = ["v2", "test"]
 -- | Corrections and trade cancels are automatically included when subscribed
 -- to stock trades; they are intentionally not independent subscription actions.
 data StreamChannel
-  = Trades | Quotes | Bars | UpdatedBars | DailyBars
-  | Statuses | Lulds | Orderbooks | News | Imbalances
+  = Trades -- ^ Individual executions.
+  | Quotes -- ^ Bid and ask updates.
+  | Bars -- ^ Minute aggregates.
+  | UpdatedBars -- ^ Revisions of prior minute bars.
+  | DailyBars -- ^ Daily aggregates.
+  | Statuses -- ^ Changes in trading status.
+  | Lulds -- ^ Limit-up and limit-down price bands.
+  | Orderbooks -- ^ Crypto order book snapshots and updates.
+  | News -- ^ Article updates for the requested selection.
+  | Imbalances -- ^ Order imbalance notifications.
   deriving (Eq, Ord, Show, Enum, Bounded)
 
-data SubscriptionAction = Subscribe | Unsubscribe deriving (Eq, Show)
+-- | Add or remove channels and symbols on an authenticated session.
+data SubscriptionAction
+  = Subscribe -- ^ Add the selected symbols.
+  | Unsubscribe -- ^ Remove the selected symbols.
+  deriving (Eq, Show)
 
+-- | Exact channel key for the subscription object.
 channelText :: StreamChannel -> Text
 channelText Trades = "trades"
 channelText Quotes = "quotes"
@@ -138,8 +172,20 @@ allowedChannels feed = case feed of
     crypto = [Trades, Quotes, Bars, UpdatedBars, DailyBars, Orderbooks]
 
 -- | Construct one plan-independent command. It describes a map, even
--- when the wire format requires MessagePack. Account limits depend on
--- the whole desired set and are checked by the Basic session.
+-- when the wire format requires MessagePack. Supply at least one supported
+-- channel, each at most once, with a nonempty list of distinct symbols.
+-- Empty symbols, spaces or other whitespace, control characters and commas
+-- fail validation. A wildcard must stand alone in its channel and is
+-- forbidden for option quotes. Invalid requests return 'Left'.
+-- The Basic session separately applies
+-- fixed local rules to the full desired set (30 distinct explicit stock
+-- symbols, 200 indicative option quotes, only @FAKEPACA@ on the test feed). It cannot inspect account quotas or entitlements.
+-- A lone wildcard on Kalshi can pass local validation. The provider
+-- rejects it with code 405 when the subscription has a symbol limit.
+-- Choose explicit contract symbols.
+-- Kalshi stream symbols use uppercase letters, digits, dashes and
+-- periods. Local checks do not enforce this full provider grammar.
+-- For example, lowercase can pass locally and receive stream code 400.
 subscriptionMessage
   :: StreamFeed -> SubscriptionAction -> [(StreamChannel, [Text])]
   -> Either Text Value
@@ -169,12 +215,13 @@ subscriptionMessage feed action channels
 -- | Control messages have typed fields. Data retain the entire object
 -- for feed-specific decoding. Treat error text as sensitive.
 data StreamMessage
-  = StreamSuccess Text
-  | StreamError Int Text
-  | StreamSubscription (Map Text [Text])
-  | StreamData Text Value
+  = StreamSuccess Text -- ^ Provider success message for the current phase.
+  | StreamError Int Text -- ^ Protocol code and potentially sensitive message.
+  | StreamSubscription (Map Text [Text]) -- ^ Full subscription snapshot keyed by channel.
+  | StreamData Text Value -- ^ Message tag and parsed payload for feed-specific decoding.
   deriving (Eq, Show)
 
+-- | Separate protocol messages from data for the feed-specific decoders.
 instance FromJSON StreamMessage where
   parseJSON = withObject "StreamMessage" $ \o -> do
     messageType <- o .: "T" :: Parser Text
@@ -191,7 +238,10 @@ instance FromJSON StreamMessage where
         _ -> pure (StreamData messageType (Object o))
 
 -- | Parse a complete JSON array. This low-level replay decoder permits
--- mixed batches. Use the Basic session for control sequencing and framing.
+-- mixed batches. Reassemble WebSocket messages in the transport.
+-- Use the Basic session to check control sequencing. Invalid JSON, duplicate
+-- object keys, numeric exponent magnitudes above 10,000 and malformed
+-- message envelopes return 'Left'. This does not validate typed data rows.
 decodeJsonFrame :: BS.ByteString -> Either String [StreamMessage]
 decodeJsonFrame bytes = do
   checkExponents bytes
