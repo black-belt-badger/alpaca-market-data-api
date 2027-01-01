@@ -127,6 +127,8 @@ instance FromJSON ActionPage where
 
 -- | Resume even when all action groups are empty. The caller budgets
 -- requests and checks for repeated tokens.
+-- An absent cursor and an empty token both return 'Nothing'. Strict page
+-- decoding rejects empty strings. Check separately restored cursors first.
 nextActionPage :: ActionPage -> ActionQuery -> Maybe ActionQuery
 nextActionPage page q = do
   token <- actionNextToken page

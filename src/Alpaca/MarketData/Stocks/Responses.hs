@@ -124,7 +124,7 @@ instance FromJSON StockQuote where
 data Auction
   = -- | One opening or closing auction print.
     Auction
-      { auctionTime :: UTCTime -- ^ UTC timestamp of the observation.
+      { auctionTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , auctionExchange :: Text -- ^ Exchange or venue associated with the observation.
       , auctionPrice :: Scientific -- ^ Reported price for this instrument.
       , auctionCondition :: Text -- ^ Condition code supplied by the feed.

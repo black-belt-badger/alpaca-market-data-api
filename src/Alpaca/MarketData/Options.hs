@@ -108,6 +108,8 @@ defaultSnapshotQuery = SnapshotQuery Nothing Nothing Nothing Nothing
 
 -- | Continue either snapshot operation even if the contract map is empty.
 -- Keep the same contracts or underlying and chain filters. Check for cycles.
+-- An absent cursor and an empty token both return 'Nothing'. Strict page
+-- decoding rejects empty strings. Check separately restored cursors first.
 nextSnapshotPage :: OptionSnapshots -> SnapshotQuery -> Maybe SnapshotQuery
 nextSnapshotPage page q = case optionNextToken page of
   Just token | not (Text.null (unPageToken token)) -> Just q { snapshotPageToken = Just token }

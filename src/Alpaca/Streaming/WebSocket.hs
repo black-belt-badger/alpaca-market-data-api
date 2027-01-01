@@ -51,6 +51,8 @@ data Payload
 
 -- | Compare against the last full acknowledgement, even during an update.
 -- Automatic stock trade events match the trades subscription.
+-- News matches if any article symbol is acknowledged or if the wildcard
+-- is acknowledged. Symbol-less articles match only the wildcard.
 data Delivery
   = Matched -- ^ Matches the confirmed subscriptions.
   | Unsolicited -- ^ Does not match the confirmed subscriptions.

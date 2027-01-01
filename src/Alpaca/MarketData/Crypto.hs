@@ -251,7 +251,7 @@ instance FromJSON BookLevel where
 data Orderbook
   = -- | Bid and ask levels for a single pair.
     Orderbook
-      { bookTime :: UTCTime -- ^ UTC time of the book snapshot.
+      { bookTime :: UTCTime -- ^ UTC time of the book snapshot. RFC 3339, at most nine fractional digits.
       , bookBids :: [BookLevel] -- ^ Buy levels keyed or listed by price.
       , bookAsks :: [BookLevel] -- ^ Sell levels keyed or listed by price.
       }

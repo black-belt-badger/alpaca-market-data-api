@@ -27,6 +27,7 @@ data Ranking
   deriving (Eq, Show)
 
 -- | Which daily price changes to rank.
+-- An unfamiliar market type fails response decoding.
 data MarketType
   = Stocks -- ^ Select the stock market.
   | Crypto -- ^ Select the crypto market.
@@ -83,7 +84,7 @@ data MostActives
   = -- | Ranked US stocks with the last update instant.
     MostActives
       { activeStocks :: [MostActive] -- ^ Stock activity in ranking order.
-      , activesUpdated :: UTCTime -- ^ UTC time of the ranking update.
+      , activesUpdated :: UTCTime -- ^ UTC time of the ranking update. RFC 3339, at most nine fractional digits.
       }
   deriving (Eq, Show)
 instance FromJSON MostActives where
@@ -111,7 +112,7 @@ data Movers
       { gainers :: [Mover] -- ^ Symbols ranked on the gaining side.
       , losers :: [Mover] -- ^ Symbols ranked on the losing side.
       , moversMarket :: MarketType -- ^ Market used for the ranking.
-      , moversUpdated :: UTCTime -- ^ UTC time of the ranking update.
+      , moversUpdated :: UTCTime -- ^ UTC time of the ranking update. RFC 3339, at most nine fractional digits.
       }
   deriving (Eq, Show)
 instance FromJSON Movers where

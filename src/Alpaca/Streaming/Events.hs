@@ -74,6 +74,9 @@ data MarketPayload
 
 -- | Reported stock execution, including the reporting exchange and tape.
 -- The exchange, conditions and tape can be omitted. Explicit null fails.
+-- Reject the batch for an empty or wildcard symbol, commas, whitespace
+-- or controls in a symbol, or a negative price or size. Zero passes the
+-- sign check.
 data StockTrade
   = -- | Report a stock execution with venue and trade identifiers.
     StockTrade
@@ -97,6 +100,9 @@ instance FromJSON StockTrade where
 -- | Execution for a currency pair. Sizes may be fractional.
 -- The taker side may be missing. Explicit null fails.
 -- Any supplied text is preserved, including unfamiliar taker-side labels.
+-- Reject the batch for an empty or wildcard symbol, commas, whitespace
+-- or controls in a symbol, or a negative price or size. Zero passes the
+-- sign check.
 data CryptoTrade
   = -- | One execution with its taker side.
     CryptoTrade
@@ -118,6 +124,9 @@ instance FromJSON CryptoTrade where
 -- reference describes sizes in round lots. Preserve the integers as sent.
 -- Do not apply a REST history conversion to this stream.
 -- Omit unavailable venues, conditions and tape. Explicit null fails.
+-- Reject the batch for an empty or wildcard symbol, commas, whitespace
+-- or controls in a symbol, or a negative price or size. Zero passes the
+-- sign check.
 data StockQuote
   = -- | Represent both sides of the stock quote.
     StockQuote
@@ -141,6 +150,9 @@ instance FromJSON StockQuote where
       <*> nonNegative o "as" <*> o .:! "c" <*> timestamp o <*> o .:! "z"
 
 -- | Bid and ask for a currency pair at one UTC instant.
+-- Reject the batch for an empty or wildcard symbol, commas, whitespace
+-- or controls in a symbol, or a negative price or size. Zero passes the
+-- sign check.
 data CryptoQuote
   = -- | Bid and ask for a pair at the observation time.
     CryptoQuote

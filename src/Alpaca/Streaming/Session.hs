@@ -95,12 +95,12 @@ data ProtocolProblem
   | AuthenticationTimeout -- ^ Code 404. The authentication window expired.
   | SymbolLimitExceeded -- ^ Code 405. Check symbol limits. On a limited event contract subscription, avoid wildcards.
   | ConnectionLimitExceeded -- ^ Code 406. The connection quota is exhausted.
-  | SlowConsumer -- ^ Code 407. The reader fell behind.
+  | SlowConsumer -- ^ Code 407. A slow reader can also disconnect without this notice.
   | InsufficientEntitlement -- ^ Code 409. Subscription does not cover the request.
   | InvalidSubscriptionAction -- ^ Code 410. Check the action and whether this feed supports the channel.
   | MsgPackRequired -- ^ Code 412. Use MessagePack for this feed.
   | OptionQuoteWildcardNotAllowed -- ^ Code 413. Select option quote symbols explicitly.
-  | InvalidSubscriptionSymbol -- ^ Code 414. Check the requested symbol.
+  | InvalidSubscriptionSymbol -- ^ Code 414. Documented for v3 stocks. Other sessions classify it locally if received.
   | ProviderInternalError -- ^ Code 500. Provider-side failure.
   | UnknownProtocolError Int -- ^ Keep the original number for a future or unfamiliar code.
   deriving (Eq, Show)
@@ -268,6 +268,7 @@ pendingSubscriptionMessages state =
 subscriptionsConverged :: SubscriptionState -> Bool
 subscriptionsConverged state = activeSubscriptions state == desiredSubscriptions state
 
--- | Disconnection loses the provider's active state, not consumer intent.
+-- | Forget the local acknowledgement map and retain the desired set.
+-- This does not confirm that the server released a connection or quota.
 resetOnDisconnect :: SubscriptionState -> SubscriptionState
 resetOnDisconnect state = state { acknowledgedSubscriptions = Map.empty }

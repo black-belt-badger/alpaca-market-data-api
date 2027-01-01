@@ -24,6 +24,8 @@ import Alpaca.Decimal (Decimal)
 import Alpaca.MarketData.Time (parseDayAt)
 
 -- | UUID of the underlying action, stable across revisions.
+-- Preserve the original UUID spelling. Equality and ordering compare
+-- text case-sensitively. Hexadecimal case changes can produce unequal IDs.
 newtype ActionId = ActionId Text deriving (Eq, Ord, Show)
 
 -- | Render an action UUID for an ID lookup.

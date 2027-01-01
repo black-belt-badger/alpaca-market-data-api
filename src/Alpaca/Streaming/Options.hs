@@ -41,6 +41,9 @@ optionTime fields = do
   either (fail . Text.unpack) (const (pure instant)) (timeText instant)
 
 -- | Option execution decoded from the binary feed. Size counts contracts.
+-- Reject the batch for an empty or wildcard symbol, commas, whitespace
+-- or controls in a symbol, or a negative price or size. Zero passes the
+-- sign check.
 data OptionTrade
   = -- | One reported contract execution.
     OptionTrade
@@ -59,6 +62,9 @@ instance FromJSON OptionTrade where
       <*> nonNegative o "s" <*> o .: "x" <*> o .: "c"
 
 -- | Two-sided contract quote with the venue and size of each side.
+-- Reject the batch for an empty or wildcard symbol, commas, whitespace
+-- or controls in a symbol, or a negative price or size. Zero passes the
+-- sign check.
 data OptionQuote
   = -- | Quote for one option contract.
     OptionQuote

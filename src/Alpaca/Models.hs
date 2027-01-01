@@ -28,6 +28,8 @@ instance ToJSON ApiError where
     object ["code" .= code, "message" .= message]
 
 -- | Pagination token used by APIs that support next_page_token.
+-- A standalone token can contain empty text. Validate restored tokens
+-- before resuming since continuation helpers treat empty as terminal.
 newtype PageToken
   = -- | Preserve the cursor exactly, without interpreting or pre-encoding it.
     PageToken

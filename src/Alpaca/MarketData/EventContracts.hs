@@ -155,6 +155,8 @@ instance FromJSON (EventPage EventQuote) where parseJSON = parsePage "quotes"
 
 -- | Follow a nonempty token even after an empty page. Reuse the same
 -- timeframe for bars. The caller budgets requests and detects cycles.
+-- An absent cursor and an empty token both return 'Nothing'. Strict page
+-- decoding rejects empty strings. Check separately restored cursors first.
 nextEventPage :: EventPage a -> EventHistory -> Maybe EventHistory
 nextEventPage page q = do
   token <- eventNextToken page
@@ -439,12 +441,16 @@ instance FromJSON (CatalogPage Event) where parseJSON = parseCatalog "events"
 instance FromJSON (CatalogPage Series) where parseJSON = parseCatalog "series"
 
 -- | Preserve all filters on continuation. Check for cycles and enforce a page budget.
+-- An absent cursor and an empty token both return 'Nothing'. Strict page
+-- decoding rejects empty strings. Check separately restored cursors first.
 nextCatalogPage :: CatalogPage a -> CatalogQuery f -> Maybe (CatalogQuery f)
 nextCatalogPage page q = do
   token <- catalogNextToken page
   if Text.null (unPageToken token) then Nothing else Just q { catalogToken = Just token }
 
 -- | A recurring market series, including optional descriptive and volume data.
+-- Omit unavailable optional fields. Explicit null for any of these
+-- fields rejects the row.
 data Series
   = -- | A family of related events.
     Series
@@ -470,6 +476,8 @@ instance FromJSON Series where
 
 -- | An event may have no parent series. Omitted children and a requested
 -- but empty list of children are distinguishable.
+-- Omit unavailable optional fields. Explicit null for any of these
+-- fields rejects the row.
 data Event
   = -- | A question or occurrence with related contracts.
     Event
@@ -504,6 +512,8 @@ instance FromJSON ContractType where
 
 -- | Full contract row shared by the contracts endpoint and nested events.
 -- The exchange's raw status is separate from the normalized lifecycle state.
+-- Omit unavailable optional fields. Explicit null for any of these
+-- fields rejects the row. The @contracts@ key must be absent.
 data Contract
   = -- | A tradable outcome belonging to one event.
     Contract
@@ -515,7 +525,7 @@ data Contract
       , contractTitle :: Text -- ^ Display title supplied by the provider.
       , contractCategories :: [Text] -- ^ Categories associated with this entry.
       , contractTags :: [Text] -- ^ Provider classification tags.
-      , canCloseEarly :: Bool -- ^ Provider's @can_close_early@ flag. The contract may settle before the scheduled window. See 'settlementTime' for a reported settlement.
+      , canCloseEarly :: Bool -- ^ 'True' means the contract may settle before the scheduled window. 'settlementTime' is decoded independently.
       , contractCurrency :: Text -- ^ Denomination for this contract, including its stream prices.
       , contractUpdatedAt :: UTCTime -- ^ Last revision time in UTC. RFC 3339, fraction truncated after twelve digits.
       , contractSubtitle :: Maybe Text -- ^ Additional title text when supplied.

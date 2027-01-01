@@ -90,6 +90,8 @@ newsArticles q = newsArticlesWith
   (NewsContent (newsIncludeContent q) (newsExcludeContentless q))
 
 -- | Resume a t'NewsQuery' without changing the filters, even after an empty page.
+-- An absent cursor and an empty token both return 'Nothing'. Strict page
+-- decoding rejects empty strings. Check separately restored cursors first.
 nextNewsPage :: NewsPage -> NewsQuery -> Maybe NewsQuery
 nextNewsPage page query =
   case nextNewsToken page of

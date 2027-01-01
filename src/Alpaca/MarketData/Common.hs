@@ -92,6 +92,8 @@ defaultHistory symbols = HistoryQuery symbols Nothing Nothing Nothing Nothing No
 
 -- | Resume even an empty page. Keep the location, timeframe and content
 -- flags fixed separately. The caller budgets pages and checks for cycles.
+-- An absent cursor and an empty token both return 'Nothing'. Strict page
+-- decoding rejects empty strings. Check separately restored cursors first.
 nextHistoryPage :: Maybe PageToken -> HistoryQuery -> Maybe HistoryQuery
 nextHistoryPage (Just token) query | not (Text.null (unPageToken token)) =
   Just query { historyPageToken = Just token }
