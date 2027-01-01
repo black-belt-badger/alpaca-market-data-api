@@ -20,8 +20,9 @@ The separate BOATS-derived feed runs from 8 p.m. to 4 a.m. ET.
 The [real-time indicative description](https://docs.alpaca.markets/us/docs/245-trading-for-trading-api)
 applies to REST latest quotes. On this socket, the quote subscription was
 acknowledged. Quote characteristics and timing remain unverified.
-Derived overnight trades are delayed by 15 minutes
-and adjusted to the spread. See [the feed description](https://docs.alpaca.markets/us/docs/historical-stock-data-1).
+The [historical feed description](https://docs.alpaca.markets/us/docs/historical-stock-data-1)
+describes a 15-minute delay and spread adjustment for derived overnight
+trades. Neither behavior was verified on the socket.
 Silence cannot establish a feed restriction.
 
 | Feed | Production path | Channel group | Baseline acknowledgement |

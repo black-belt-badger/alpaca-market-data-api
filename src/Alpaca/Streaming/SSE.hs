@@ -19,6 +19,8 @@ import qualified Data.Text.Encoding as UTF8
 -- | A blank-line-terminated message with at least one @data@ field.
 -- Multiple data lines are joined by LF. The SSE @id@ persists across
 -- records and is independent of any identifiers inside the payload.
+-- The derived 'Show' includes both the ID and the raw data, which may
+-- contain a replay cursor even in a malformed event. Omit both from logs.
 data SSERecord
   = -- | A complete server-sent event with joined data lines.
     SSERecord

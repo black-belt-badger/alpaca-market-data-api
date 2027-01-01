@@ -122,6 +122,8 @@ are `capital_gains_distribution`, `cash_dividend`, `cash_merger`,
    an object or an ordered array. Unknown types and malformed known events
    fail the record. Stop on errors. `finishSSE` flags truncated data at
    EOF. The transport must bound input and handle cancellation.
+   Log the failure category without the raw record. Its printed form
+   can expose the SSE ID and a JSON cursor even when decoding fails.
 3. Match `Insert`, `Update` or `Delete`. `ca.id` identifies the action.
    `event_id` is a fresh uppercase ULID for each emission. Persist the
    checkpoint returned by `processEvent` together with each successful
@@ -149,8 +151,14 @@ are `capital_gains_distribution`, `cash_dividend`, `cash_merger`,
    omits them. For ID replay, an explicit `Last-Event-Id` replaces
    `since_id` as the inclusive lower bound, even if earlier. Still check
    the inclusive `until_id` when supplied. Reject mismatches without moving the checkpoint.
-   The Client checks fresh emissions before delivery. A callback failure
-   or malformed record returns to the caller for a recovery decision.
+   The Client checks fresh emissions before delivery using typed times.
+   Fractions truncate after twelve digits. An emission just beyond an
+   inclusive upper bound can compare equal to it. For finer comparisons,
+   retain and validate the original JSON time before typed decoding.
+   A synchronous callback failure or malformed record returns to the
+   caller. Asynchronous cancellation propagates without an action result
+   and can interrupt between an external write and a checkpoint update.
+   Restart from durable application state and make repeated effects safe.
 
 For bounded replay the Client recognizes the terminal ID or a complete
 length-delimited or chunked HTTP response with clean SSE framing.

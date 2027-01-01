@@ -203,6 +203,8 @@ instance FromJSON EventRegion where
 
 -- | A single emission, with exact decimal strings in the payload. Unknown
 -- discriminators and malformed known variants fail without advancing a cursor.
+-- For replay bounds finer than picoseconds, check the original JSON
+-- time before decoding. Truncation can hide a small upper-bound overrun.
 data ActionEvent
   = -- | One emission with its own identity and a corporate action payload.
     ActionEvent

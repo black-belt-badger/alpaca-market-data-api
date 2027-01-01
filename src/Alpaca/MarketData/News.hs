@@ -158,6 +158,9 @@ nonempty o key = do
 -- REST requires an array of symbol strings but does not check each
 -- name. Validate before subscribing. Even a wildcard can pass here
 -- and fail in the news stream decoder.
+-- Unlike the stream article event, this record omits the original
+-- timestamp text. An ID and typed update time can conflate revisions.
+-- Retain the source JSON if finer precision is needed for reconciliation.
 data NewsArticle
   = -- | Story with required content and image fields, either of which can be empty.
     NewsArticle

@@ -301,6 +301,9 @@ instance FromJSON StockSnapshot where
     pure snapshot { snapshotSymbol = symbol, snapshotCurrency = currency }
 
 -- | The multi-symbol endpoint returns a bare map, without a snapshots key.
+-- The decoder rejects a top level that itself decodes as a nonempty
+-- snapshot, such as a valid @minuteBar@ outside a symbol entry. Each
+-- symbol entry must independently decode as snapshot components.
 newtype StockSnapshots
   = -- | Index stock snapshots by symbol.
     StockSnapshots
