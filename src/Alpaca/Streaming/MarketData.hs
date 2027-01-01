@@ -233,7 +233,9 @@ instance FromJSON StreamMessage where
 
 -- | Parse a complete JSON array. This low-level replay decoder permits
 -- mixed batches. Reassemble WebSocket messages in the transport.
--- Use the Basic session to check control sequencing.
+-- Use the Basic session to check control sequencing. Invalid JSON, duplicate
+-- object keys, numeric exponent magnitudes above 10,000 and malformed
+-- message envelopes return 'Left'. This does not validate typed data rows.
 decodeJsonFrame :: BS.ByteString -> Either String [StreamMessage]
 decodeJsonFrame bytes = do
   checkExponents bytes

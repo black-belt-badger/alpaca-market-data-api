@@ -30,7 +30,7 @@ import Alpaca.Models (PageToken (..))
 data StockBar
   = -- | Aggregate stock observations for one time interval.
     StockBar
-      { stockBarTime :: UTCTime -- ^ Start of this bar in UTC.
+      { stockBarTime :: UTCTime -- ^ Start of this bar in UTC. RFC 3339 input with at most nine fractional digits.
       , stockBarOpen :: Scientific -- ^ First price in the interval.
       , stockBarHigh :: Scientific -- ^ Highest price in the interval.
       , stockBarLow :: Scientific -- ^ Lowest price in the interval.
@@ -63,11 +63,12 @@ instance FromJSON TradeUpdate where
     "corrected" -> Corrected
     _ -> UnknownUpdate value
 
--- | A print with ordered condition flags and optional reporting and update codes.
+-- | A print with ordered condition flags. The @f@ and @u@ fields may be
+-- omitted. Explicit null fails for either.
 data StockTrade
   = -- | Report a stock execution with venue and trade identifiers.
     StockTrade
-      { stockTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      { stockTradeTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339 input with at most nine fractional digits.
       , stockTradeId :: Word64 -- ^ Execution identifier assigned by the provider or venue.
       , stockTradeExchange :: Text -- ^ Exchange or venue associated with the observation.
       , stockTradePrice :: Scientific -- ^ Execution price.
@@ -89,7 +90,7 @@ instance FromJSON StockTrade where
 data StockQuote
   = -- | Represent both sides of the stock quote.
     StockQuote
-      { stockQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      { stockQuoteTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339 input with at most nine fractional digits.
       , stockQuoteBidExchange :: Text -- ^ Venue quoting the bid.
       , stockQuoteBidPrice :: Scientific -- ^ Quoted buying price.
       , stockQuoteBidSize :: Word32 -- ^ Bid size in shares, or round lots before 3 November 2025.
@@ -138,6 +139,9 @@ instance FromJSON DailyAuctions where
 
 -- | History is grouped by symbol even when only one symbol was requested.
 -- An absent symbol or an empty page does not imply the end of pagination.
+-- The @next_page_token@ key is required. Null ends history, an empty
+-- string fails, and a nonempty string continues. Omit @currency@ if
+-- unavailable. Explicit null for currency fails.
 data StockPage a
   = -- | Historical rows grouped by symbol, with optional currency.
     StockPage
@@ -148,6 +152,9 @@ data StockPage a
   deriving (Eq, Show)
 
 -- | A flat history array, the returned symbol, cursor and optional currency.
+-- The @next_page_token@ key is required. Null ends history, an empty
+-- string fails, and a nonempty string continues. Omit @currency@ if
+-- unavailable. Explicit null for currency fails.
 data SingleStockPage a
   = -- | Flat historical rows for one returned symbol.
     SingleStockPage

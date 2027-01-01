@@ -144,7 +144,10 @@ marketParameters request =
 
 -- | Resume with the provider's opaque token, even if this page was empty.
 -- The caller decides how many pages to fetch and guards against cycles.
--- Keep the same filters and stop on 'Nothing'. For a wrapped response, import
+-- The legacy decoder accepts an empty string. Both that malformed cursor
+-- and JSON null cause 'Nothing'. Inspect 'symbolPageToken' first if the
+-- distinction matters, or use strict stock, option or crypto pages.
+-- Keep the same filters. For a wrapped response, import
 -- "Alpaca.MarketData.Common" and unwrap the symbol page first.
 --
 -- @
@@ -183,6 +186,7 @@ newtype BarsPage
       }
   deriving (Eq, Show)
 -- | Require both the @bars@ map and @next_page_token@. JSON null marks the last page.
+-- Legacy decoding also accepts an empty string, which stops 'nextMarketPage'.
 instance FromJSON BarsPage where
   parseJSON value = BarsPage <$> parseSymbolPage "bars" value
 
@@ -194,6 +198,7 @@ newtype TradesPage
       }
   deriving (Eq, Show)
 -- | Require both the @trades@ map and @next_page_token@. JSON null marks the last page.
+-- Legacy decoding also accepts an empty string, which stops 'nextMarketPage'.
 instance FromJSON TradesPage where
   parseJSON value = TradesPage <$> parseSymbolPage "trades" value
 
@@ -205,6 +210,7 @@ newtype QuotesPage
       }
   deriving (Eq, Show)
 -- | Require both the @quotes@ map and @next_page_token@. JSON null marks the last page.
+-- Legacy decoding also accepts an empty string, which stops 'nextMarketPage'.
 instance FromJSON QuotesPage where
   parseJSON value = QuotesPage <$> parseSymbolPage "quotes" value
 

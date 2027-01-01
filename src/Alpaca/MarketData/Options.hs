@@ -219,6 +219,9 @@ instance FromJSON OptionExchanges where
 
 -- | History by contract, with optional currency. Supply 'optionPageToken'
 -- to 'nextHistoryPage' even when the map is empty.
+-- The @next_page_token@ key is required. Null ends history, an empty
+-- string fails, and a nonempty string continues. Omit @currency@ if
+-- unavailable. Explicit null for currency fails.
 data OptionPage a
   = -- | Historical rows indexed by contract.
     OptionPage
@@ -264,7 +267,7 @@ instance FromJSON OptionSnapshots where
 data OptionBar
   = -- | Aggregate option trades for one interval.
     OptionBar
-      { optionBarTime :: UTCTime -- ^ Start of this bar in UTC.
+      { optionBarTime :: UTCTime -- ^ Start of this bar in UTC. RFC 3339 input with at most nine fractional digits.
       , optionBarOpen :: Scientific -- ^ First price in the interval.
       , optionBarHigh :: Scientific -- ^ Highest price in the interval.
       , optionBarLow :: Scientific -- ^ Lowest price in the interval.
@@ -283,7 +286,7 @@ instance FromJSON OptionBar where
 data OptionTrade
   = -- | One reported contract execution.
     OptionTrade
-      { optionTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      { optionTradeTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339 input with at most nine fractional digits.
       , optionTradeExchange :: Text -- ^ Exchange or venue associated with the observation.
       , optionTradePrice :: Scientific -- ^ Execution price.
       , optionTradeSize :: Word32 -- ^ Quantity executed in contracts.
@@ -298,7 +301,7 @@ instance FromJSON OptionTrade where
 data OptionQuote
   = -- | Quote for one option contract.
     OptionQuote
-      { optionQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      { optionQuoteTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339 input with at most nine fractional digits.
       , optionBidExchange :: Text -- ^ Venue quoting the bid.
       , optionBidPrice :: Scientific -- ^ Quoted buying price.
       , optionBidSize :: Word32 -- ^ Quantity available at the bid in contracts.

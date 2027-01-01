@@ -59,7 +59,7 @@ data StockAdjustment
   = Raw -- ^ Leave prices and volume unadjusted.
   | Split -- ^ Adjust for splits.
   | Dividend -- ^ Adjust for dividends.
-  | SpinOff -- ^ Distribution of a new security from an existing holding.
+  | SpinOff -- ^ Request historical bar adjustment for spin-offs.
   | All -- ^ Request all available adjustments.
   deriving (Eq, Show)
 
@@ -78,18 +78,22 @@ data AsOf
 
 -- | Filters common to history requests. The page size (1–10,000) applies
 -- across symbols. An omitted feed uses the server default. Set it explicitly
--- for reproducible requests. Currency takes a three-letter ISO 4217 code.
+-- for reproducible requests. For historical bars the default start is the
+-- beginning of the current day and the default end is now. Without real-time
+-- access the end defaults to 15 minutes ago and the default start must also
+-- be at least that old. Use explicit bounds to keep the window fixed.
+-- Request an ISO 4217 currency. Local validation checks syntax only.
 data StockHistory
   = -- | Apply the same stock filters to each continuation request.
     StockHistory
       { stockStart :: Maybe StockBound -- ^ Lower bound of the requested time range.
       , stockEnd :: Maybe StockBound -- ^ Upper bound of the requested time range.
-      , stockLimit :: Maybe Int -- ^ Page size across all symbols, from 1 to 10,000.
+      , stockLimit :: Maybe Int -- ^ Page size across all symbols, 1–10,000 (default 1,000).
       , stockSort :: Maybe Sort -- ^ Requested result ordering. Omission leaves the default to the service.
       , stockPageToken :: Maybe PageToken -- ^ Cursor from the preceding stock response.
       , stockAsOf :: Maybe AsOf -- ^ Symbol mapping date or explicit opt-out.
       , stockFeed :: Maybe StockFeed -- ^ Historical feed. Omit to use the provider default.
-      , stockCurrency :: Maybe Text -- ^ Requested three-letter currency code.
+      , stockCurrency :: Maybe Text -- ^ Exactly three uppercase ASCII letters. Provider support is unchecked.
       }
   deriving (Eq, Show)
 
@@ -99,7 +103,20 @@ defaultStockHistory = StockHistory Nothing Nothing Nothing Nothing Nothing Nothi
 
 -- | Supply the decoded 'pageToken' or 'singlePageToken', including on an
 -- empty page. Keep symbols, timeframe and adjustments fixed. The caller
--- controls the page budget and checks for repeated tokens.
+-- controls the page budget and checks for repeated tokens. A manually
+-- supplied empty cursor also stops. The typed page decoder rejects it.
+-- Import "Alpaca.MarketData.Stocks", @Timeframe@ from "Alpaca.MarketData.Common"
+-- and @Text@ from "Data.Text". Pass the original symbols, filters (including
+-- the feed), timeframe and adjustments. 'Nothing' ends the walk, while
+-- @Just (Left reason)@ reports a request validation error.
+--
+-- @
+-- resumeStockBars :: [Text] -> StockHistory -> Timeframe -> [StockAdjustment]
+--                 -> StockPage StockBar -> Maybe (StockRequest (StockPage StockBar))
+-- resumeStockBars symbols query frame adjustments page = do
+--   next <- nextStockPage (pageToken page) query
+--   pure (stockBarsWith symbols next frame adjustments)
+-- @
 nextStockPage :: Maybe PageToken -> StockHistory -> Maybe StockHistory
 nextStockPage (Just token) query | not (Text.null (unPageToken token)) =
   Just query { stockPageToken = Just token }
@@ -110,7 +127,7 @@ data LatestOptions
   = -- | Select the feed and currency for current observations.
     LatestOptions
       { latestFeed :: Maybe LatestFeed -- ^ Source for the latest observations. Access depends on entitlement.
-      , latestCurrency :: Maybe Text -- ^ Requested three-letter currency code.
+      , latestCurrency :: Maybe Text -- ^ Exactly three uppercase ASCII letters. Provider support is unchecked.
       }
   deriving (Eq, Show)
 

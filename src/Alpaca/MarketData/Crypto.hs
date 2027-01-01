@@ -151,7 +151,7 @@ instance FromJSON (CryptoLatest CryptoSnapshot) where
 data CryptoBar
   = -- | Aggregate observations for one pair and interval.
     CryptoBar
-      { cryptoBarTime :: UTCTime -- ^ Start of this bar in UTC.
+      { cryptoBarTime :: UTCTime -- ^ Start of this bar in UTC. RFC 3339 input with at most nine fractional digits.
       , cryptoBarOpen :: Scientific -- ^ First price in the interval.
       , cryptoBarHigh :: Scientific -- ^ Highest price in the interval.
       , cryptoBarLow :: Scientific -- ^ Lowest price in the interval.
@@ -184,7 +184,7 @@ instance FromJSON TakerSide where
 data CryptoTrade
   = -- | One execution with its taker side.
     CryptoTrade
-      { cryptoTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      { cryptoTradeTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339 input with at most nine fractional digits.
       , cryptoTradeId :: Int64 -- ^ Execution identifier assigned by the provider or venue.
       , cryptoTradePrice :: Scientific -- ^ Execution price.
       , cryptoTradeSize :: Scientific -- ^ Quantity executed in the base asset.
@@ -199,7 +199,7 @@ instance FromJSON CryptoTrade where
 data CryptoQuote
   = -- | Bid and ask for a pair at the observation time.
     CryptoQuote
-      { cryptoQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      { cryptoQuoteTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339 input with at most nine fractional digits.
       , cryptoBidPrice :: Scientific -- ^ Quoted buying price.
       , cryptoBidSize :: Scientific -- ^ Quantity available at the bid in the base asset.
       , cryptoAskPrice :: Scientific -- ^ Quoted selling price.

@@ -118,24 +118,27 @@ converged _ = False
 -- authentication success and a full AAPL bars acknowledgement). This
 -- rehearsal discards outbound frames. A transport sends each one once,
 -- keeps the returned session and calls 'disconnect' on connection loss.
+-- Unexpected events stop this walk and return the session and events intact.
+-- Inspect 'Right' for 'SessionFailed' and 'UpdateRejected' as well as a gap.
 --
 -- @
--- walkBars :: Text -> Text -> Frame -> Frame -> Frame -> Either Text (BasicSession, SessionEvent)
+-- walkBars :: Text -> Text -> Frame -> Frame -> Frame -> Either Text (BasicSession, [SessionEvent])
 -- walkBars key secret welcome accepted snapshot = do
 --   start <- newSession StockIex [(Bars, [\"AAPL\"])]
---   ready <- step start welcome Connected
---   (pending, _) <- authenticate 1 key secret ready
---   active <- step pending accepted Authenticated
---   command <- nextSubscription active
---   case command of
---     Nothing -> Left \"expected a subscription command\"
---     Just (sent, _) -> do
---       confirmed <- step sent snapshot Acknowledged
---       pure (disconnect confirmed)
+--   step start welcome Connected login
 --   where
---     step session frame expected = do
+--     login ready = do
+--       (pending, _) <- authenticate 1 key secret ready
+--       step pending accepted Authenticated subscribe
+--     subscribe active = do
+--       command <- nextSubscription active
+--       case command of
+--         Nothing -> Left \"expected a subscription command\"
+--         Just (sent, _) -> step sent snapshot Acknowledged finish
+--     finish confirmed = let (reset, gap) = disconnect confirmed in Right (reset, [gap])
+--     step session frame expected proceed = do
 --       (updated, events) <- receiveFrame 1 frame session
---       if events == [expected] then Right updated else Left \"unexpected event\"
+--       if events == [expected] then proceed updated else Right (updated, events)
 -- @
 newSession :: StreamFeed -> [(StreamChannel, [Text])] -> Either Text BasicSession
 newSession feed channels = do
@@ -173,7 +176,10 @@ setSubscriptions channels (Session phase pending state _) = do
 
 -- | After 'Connected', issue exactly one sensitive frame. Discard its
 -- bytes after sending. The caller must enforce 'authenticationDeadline'
--- also when no messages arrive.
+-- also when no messages arrive. A repeated or out-of-phase call returns
+-- 'Left', as does a connection age outside [0,10) seconds, a blank key or
+-- secret, or a control character in either. Local encoding cannot establish
+-- whether the provider will accept the credentials.
 authenticate :: NominalDiffTime -> Text -> Text -> BasicSession -> Either Text (BasicSession, Frame)
 authenticate elapsed key secret (Session AwaitingAuthentication Idle state held) = do
   when (elapsed < 0 || elapsed >= authenticationDeadline) $ Left "outside authentication window"
