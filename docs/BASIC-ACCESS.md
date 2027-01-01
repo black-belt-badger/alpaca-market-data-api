@@ -169,6 +169,13 @@ at a mutually agreed UTC time, spanning US daytime and overnight sessions.
 Please tell us which test hosts, delays, calendars, message formats, request
 and connection limits, partner restrictions and agreements apply per feed.
 
+The [option feed reference][schema] describes a real-time subscription
+and signed OPRA agreement for the retail OPRA default, or an OPRA
+subscription for a broker partner using partner credentials. Which
+conditions apply to temporary REST and streaming tests? We cannot accept
+terms or activate a subscription through this request. If an agreement is
+required, could you provide an approved simulator instead?
+
 | Priority feed | Proposed HTTP and WebSocket sample | Comparison |
 | --- | --- | --- |
 | SIP | AAPL, HTTP latest quote and minute bars with `feed=sip`, `/v2/sip` quotes | IEX is one venue. Delayed SIP trails by 15 minutes. |
