@@ -153,6 +153,9 @@ nonempty o key = do
 -- Headline and source must be nonempty. The article URL, when supplied,
 -- and every image URL must be absolute URIs. Duplicate image JSON values
 -- fail the whole article. Image sizes are @thumb@, @small@ or @large@.
+-- REST requires an array of symbol strings but does not check each
+-- name. Validate before subscribing. Even a wildcard can pass here
+-- and fail in the news stream decoder.
 data NewsArticle
   = -- | Story with required content and image fields, either of which can be empty.
     NewsArticle

@@ -143,8 +143,12 @@ are `capital_gains_distribution`, `cash_dividend`, `cash_merger`,
    An event lost before the first successful callback can remain missing.
 5. Keep the original selection, even when resuming by ID. The pure
    decoder and fold do not receive that selection. Check every fresh
-   event against the requested region, types and original replay bounds
-   before accepting it. Reject mismatches without moving the checkpoint.
+   event against the requested region, types and effective replay bounds.
+   Validate a restored timestamp selection before converting it to ID
+   replay. Check the original time bounds even when the resumed request
+   omits them. For ID replay, an explicit `Last-Event-Id` replaces
+   `since_id` as the inclusive lower bound, even if earlier. Still check
+   the inclusive `until_id` when supplied. Reject mismatches without moving the checkpoint.
    The Client checks fresh emissions before delivery. A callback failure
    or malformed record returns to the caller for a recovery decision.
 

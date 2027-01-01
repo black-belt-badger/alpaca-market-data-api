@@ -181,6 +181,9 @@ instance FromJSON LotteryType where
 -- Amounts are 'Scientific' for REST and 'Decimal' for the stream.
 -- An incomplete REST action can omit its ex-date or a CUSIP. The
 -- corresponding required fields are checked on stream mutations.
+-- Successful REST or SSE parsing does not exclude zero ratio operands.
+-- Before computing split, allocation, spin-off, merger or unit-split
+-- quantities, check the denominator and validate the terms.
 data ActionDetails a
   = -- | A distribution with short-term or long-term gains.
     CapitalGainsDistribution

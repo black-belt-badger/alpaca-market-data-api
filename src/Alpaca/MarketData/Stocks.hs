@@ -101,7 +101,7 @@ data StockHistory
       , stockSort :: Maybe Sort -- ^ Requested result ordering. Omission leaves the default to the service.
       , stockPageToken :: Maybe PageToken -- ^ Cursor from the preceding stock response.
       , stockAsOf :: Maybe AsOf -- ^ Mapping date (default today). A rename can return older rows under the requested ticker.
-      , stockFeed :: Maybe StockFeed -- ^ Historical feed. Omit to use the provider default.
+      , stockFeed :: Maybe StockFeed -- ^ Choose explicitly. The schema default is SIP but the FAQ describes account-based selection.
       , stockCurrency :: Maybe Text -- ^ Default USD. Exactly three uppercase ASCII letters. Provider support is unchecked.
       }
   deriving (Eq, Show)

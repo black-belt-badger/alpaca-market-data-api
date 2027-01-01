@@ -36,6 +36,8 @@ import Alpaca.Models (PageToken (..))
 -- Stock and option aggregation rules can select different trades for
 -- open and close, high and low, and volume. A print can add volume
 -- without changing any price, as with an odd-lot stock trade.
+-- Minute and daily stock and option VWAP use trades eligible for both
+-- high/low and volume updates. The weight can differ from bar volume.
 -- Stock daily bars use the New York day. Interpret the UTC timestamp
 -- with that boundary when grouping stock activity.
 data StockBar

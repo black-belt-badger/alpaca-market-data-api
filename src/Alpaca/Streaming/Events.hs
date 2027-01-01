@@ -195,6 +195,8 @@ data BarKind
 -- Stock and option aggregation rules can select different trades for
 -- open and close, high and low, and volume. A print can add volume
 -- without changing any price, as with an odd-lot stock trade.
+-- Minute and daily stock and option VWAP use trades eligible for both
+-- high/low and volume updates. The weight can differ from bar volume.
 -- Stock daily bars use the New York day. Interpret the UTC timestamp
 -- with that boundary when grouping stock activity.
 data MarketBar
@@ -466,8 +468,9 @@ data Orderbook = Orderbook
 -- arrives before acknowledgement can be classified as unsolicited. If
 -- discarded, subsequent matched deltas cannot rebuild the book. Wait for
 -- another reset or explicitly resubscribe. Never reuse pre-removal levels.
--- Reapplying identical intent can produce no command. Remove the book,
--- wait for acknowledgement, then add it back and wait again, or reconnect.
+-- Reapplying identical intent can produce no command. Unsubscribe the symbol
+-- from order books, await confirmed removal, resubscribe and wait for
+-- the new snapshot, or reconnect. Clearing a local book sends no command.
 -- If a replacement reset is also early and discarded, keep the book
 -- uninitialized and surface the gap rather than applying a delta.
 applyOrderbook :: Maybe Orderbook -> CryptoOrderbook -> Either Text Orderbook

@@ -241,6 +241,8 @@ instance FromJSON QuotesPage where
 -- Stock and option aggregation rules can select different trades for
 -- open and close, high and low, and volume. A print can add volume
 -- without changing any price, as with an odd-lot stock trade.
+-- Minute and daily stock and option VWAP use trades eligible for both
+-- high/low and volume updates. The weight can differ from bar volume.
 -- Legacy rows use Aeson's timestamp parser directly. Missing and null
 -- optional fields both give 'Nothing'. Typed stock, crypto and option
 -- rows instead check RFC 3339 fractions to nine digits and can reject null.
