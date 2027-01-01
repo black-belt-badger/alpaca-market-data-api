@@ -172,7 +172,12 @@ allowedChannels feed = case feed of
     crypto = [Trades, Quotes, Bars, UpdatedBars, DailyBars, Orderbooks]
 
 -- | Construct one plan-independent command. It describes a map, even
--- when the wire format requires MessagePack. The Basic session applies
+-- when the wire format requires MessagePack. Supply at least one supported
+-- channel, each at most once, with a nonempty list of distinct symbols.
+-- Empty symbols, spaces or other whitespace, control characters and commas
+-- fail validation. A wildcard must stand alone in its channel and is
+-- forbidden for option quotes. Invalid requests return 'Left'.
+-- The Basic session separately applies
 -- fixed local rules to the full desired set, including the stock symbol
 -- and option quote limits. It cannot inspect account quotas or entitlements.
 subscriptionMessage

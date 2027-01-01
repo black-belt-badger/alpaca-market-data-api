@@ -62,8 +62,8 @@ data Delivery
 -- For a valid session and connection age, the following rules apply only
 -- to a decoded batch containing a single provider error and nothing else.
 -- During a pending update, codes 400, 405, 410, 413 and 414 produce
--- 'UpdateRejected'. The confirmed subscriptions remain active on this
--- connection. Call 'setSubscriptions' to resolve the refusal before
+-- 'UpdateRejected'. The session retains its last confirmed snapshot.
+-- This does not verify subsequent delivery on the socket. Call 'setSubscriptions' to resolve the refusal before
 -- sending another change. Other codes such as 406 produce 'SessionFailed',
 -- as does any provider error outside an update.
 data SessionEvent

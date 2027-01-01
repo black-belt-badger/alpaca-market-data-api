@@ -183,7 +183,9 @@ newSubscriptionState
 newSubscriptionState feed updates =
   setDesiredSubscriptions updates (SubscriptionState feed Map.empty Map.empty)
 
--- | Replace the desired subscriptions. An empty set means unsubscribe all.
+-- | Replace the desired subscriptions. An empty list requests removal
+-- of all subscriptions. Nonempty input follows 'subscriptionMessage'
+-- validation. The acknowledged state changes only with a snapshot or reset.
 setDesiredSubscriptions
   :: [(StreamChannel, [Text])]
   -> SubscriptionState
@@ -195,8 +197,13 @@ setDesiredSubscriptions channels state
       pure state { desiredSubscriptions = Map.fromList
         [(channel, Set.fromList names) | (channel, names) <- channels] }
 
--- | Acknowledgments are complete snapshots, not incremental deltas.
--- Applying an error or data message does not overwrite the previous state.
+-- | Replace the local acknowledgement with a full subscription snapshot.
+-- Return 'Left' for other messages, duplicate symbols within any channel
+-- or invalid nonempty known channels (see 'subscriptionMessage'). When
+-- present, @corrections@ and @cancelErrors@ must each match the stock
+-- trades set, or be empty for non-stock feeds. Unknown channel names are
+-- retained. This operation does not compare the snapshot with the last
+-- command. The Basic session makes that additional check.
 applySubscriptionAcknowledgment
   :: StreamMessage -> SubscriptionState -> Either Text SubscriptionState
 applySubscriptionAcknowledgment message state = case message of

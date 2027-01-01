@@ -155,8 +155,10 @@ data BarKind
   | UpdatedBar -- ^ Revision of a previous minute.
   deriving (Eq, Show)
 
--- | Stock volume is integral in documented samples. Crypto volume can be
--- fractional despite the upstream "int" table, so Scientific preserves it.
+-- | The shared decoder accepts nonnegative fractional volume for crypto.
+-- Typed stock bar decoding additionally rejects fractional volume for
+-- minute, daily and updated bars. Negative trade counts and negative
+-- volume-weighted prices fail when supplied.
 data MarketBar
   = -- | Values for one symbol and interval.
     MarketBar
