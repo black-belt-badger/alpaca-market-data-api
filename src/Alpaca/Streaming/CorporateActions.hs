@@ -48,6 +48,8 @@ alphabet :: Text
 alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 -- | Validate the 26-character Crockford Base32 ULID including its high bits.
+-- Only uppercase letters from the ULID alphabet and digits are accepted.
+-- Lowercase fails here and in JSON. Preserve checkpoint spelling exactly.
 parseEventId :: Text -> Either Text EventId
 parseEventId value
   | Text.length value == 26 && Text.head value <= '7'
@@ -88,6 +90,8 @@ liveActions = Subscription [] Nothing Live Nothing
 
 -- | Bodyless HTTPS request with an absolute URL, raw query pairs and
 -- non-credential headers. The transport URL-encodes each query value once.
+-- Derived Show exposes raw query values and headers, including
+-- @Last-Event-Id@. Redact these before logging.
 data StreamRequest
   = -- | Describe the authenticated GET before transport credentials are added.
     StreamRequest

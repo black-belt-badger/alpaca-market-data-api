@@ -34,6 +34,8 @@ data ResponseSpec response
 
 -- | Request components paired with the expected status and body format.
 -- The transport supplies credentials and encodes path segments and query parameters.
+-- Derived Show includes raw query values such as @page_token@ and may
+-- expose request bodies. Redact sensitive fields before logging.
 data Endpoint request response
   = -- | Describe the request and its success contract without performing IO.
     Endpoint

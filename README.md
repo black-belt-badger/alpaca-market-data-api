@@ -90,9 +90,9 @@ Hpack 0.39.6 (bundled with the pinned Stack version) generates
 ```sh
 stack --system-ghc --no-install-ghc --lock-file=error-on-write clean
 stack --system-ghc --no-install-ghc --lock-file=error-on-write --hpack-force test --ghc-options='-Wmissing-signatures -Werror'
-stack haddock --no-haddock-deps
+stack --system-ghc --no-install-ghc --lock-file=error-on-write haddock --no-haddock-deps
 cabal check
-stack sdist --test-tarball
+stack --system-ghc --no-install-ghc --lock-file=error-on-write sdist --test-tarball
 bash scripts/check-external-consumer.sh
 ```
 

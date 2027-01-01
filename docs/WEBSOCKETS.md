@@ -57,7 +57,8 @@ retain SIP, BOATS and OPRA, which `newSession` excludes from Basic.
    the connection. Enforce the 10-second authentication deadline even
    during silence with `authenticationTimedOut` and `sessionPhase`.
 3. After `Authenticated`, call `nextSubscription`. Send the one returned
-   command, keep its new state and wait for `Acknowledged`. Check
+   command, keep its new state and handle intervening data until a
+   snapshot, refusal or disconnect. After `Acknowledged`, check
    `converged`, or call `nextSubscription` again. `Right Nothing` by
    itself can also mean waiting or blocked. `subscriptions` exposes both
    `desiredSubscriptions` and the last `acknowledgedSubscriptions`.
@@ -66,11 +67,13 @@ retain SIP, BOATS and OPRA, which `newSession` excludes from Basic.
    set on stocks. Future channel arrays are retained without commanding
    them. An unexpected or partial snapshot fails the transition.
 4. Replace intent with `setSubscriptions` at any time. The outstanding
-   command still requires its original snapshot. For a switch from WK
+   command stays pending until a matching snapshot, refusal or
+   disconnect. For a switch from WK
    to UP, remove WK, confirm removal, then add UP. An `UpdateRejected`
-   (400, 405, 410, 413 or 414 during an update) preserves the last
+   (400, 405, 410, 413 or 414 during an update) clears the pending
+   command without a snapshot and preserves the last
    confirmed set. Inspect `updateRejection`. The block on changes survives
-   reconnection until an explicit decision with `setSubscriptions`.
+   reconnection until a successful call to `setSubscriptions`.
    A `SessionFailed` terminates this connection.
    `classifyProtocolError` and `retryDisposition` distinguish credentials,
    entitlement, limits, timeout, slow readers and provider errors.

@@ -71,7 +71,7 @@ newsArticlesWith q content = do
 
 -- | Original timestamp-based search. An empty symbol list omits the filter.
 data NewsQuery
-  = -- | Select articles by update window and optional symbols.
+  = -- | Select articles by inclusive time window and optional symbols.
     NewsQuery
       { newsStart :: Maybe UTCTime -- ^ Lower bound of the requested time range.
       , newsEnd :: Maybe UTCTime -- ^ Upper bound of the requested time range.
