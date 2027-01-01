@@ -150,7 +150,7 @@ eventContractSnapshots x ss = endpoint ["snapshots"] <$> pricing x ss
 data EventPage a
   = -- | Group pricing observations by contract symbol.
     EventPage
-      { eventRows :: Map Text [a] -- ^ Returned observations in provider order.
+      { eventRows :: Map Text [a] -- ^ Array order within each symbol. Map traversal uses key order.
       , eventNextToken :: Maybe PageToken -- ^ Continuation cursor, absent when the result is complete.
       }
   deriving (Eq, Show)

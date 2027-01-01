@@ -247,7 +247,9 @@ instance FromJSON QuotesPage where
 -- high/low and volume updates. The weight can differ from bar volume.
 -- Trade count follows volume eligibility. Other stock and option intervals
 -- aggregate constituent bars, summing counts and weighting each constituent
--- VWAP by its bar volume.
+-- VWAP by its bar volume. A stock interval with only an odd-lot print
+-- can have executions but no bar. This emission rule is independent of
+-- accepting zero-valued fields locally.
 -- Legacy rows use Aeson's timestamp parser directly. Missing and null
 -- optional fields both give 'Nothing'. Typed stock, crypto and option
 -- rows instead check RFC 3339 fractions to nine digits and can reject null.

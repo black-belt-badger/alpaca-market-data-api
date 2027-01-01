@@ -130,8 +130,8 @@ fromStreamMessage message = case message of
   other -> Right (OptionControl other)
 
 -- | Encode option auth directly to MessagePack. The caller owns credentials,
--- transport and redaction; returned binary bytes are sensitive. No Show value
--- or log line is produced for credentials.
+-- transport and redaction. The returned ByteString is printable and
+-- contains the credentials. Never display or log it.
 -- A blank key or secret, or any control character in either, returns
 -- 'Left'. A locally encoded frame does not establish access.
 optionAuthFrame :: Text -> Text -> Either Text ByteString.ByteString
@@ -147,8 +147,9 @@ optionAuthFrame key secret
   where
     bad value = Text.null (Text.strip value) || Text.any isControl value
 
--- | Reuse the existing feed-specific subscription validator, including
--- rejected wildcard option quotes (provider error 413). Emit binary only.
+-- | Reuse the feed-specific validator. Wildcard option quotes fail
+-- locally with 'Left' before encoding. Code 413 is a server response
+-- only if such a request reaches the provider. Emit binary only.
 -- No JSON request frame can escape this constructor.
 optionSubscriptionFrame
   :: StreamFeed -> SubscriptionAction -> [(StreamChannel, [Text])]

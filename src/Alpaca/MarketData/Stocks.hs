@@ -128,6 +128,9 @@ defaultStockHistory = StockHistory Nothing Nothing Nothing Nothing Nothing Nothi
 --   next <- nextStockPage (pageToken page) query
 --   pure (stockBarsWith symbols next frame adjustments)
 -- @
+-- Set the mapping date with @AsOf day@ or choose @NoMapping@ before
+-- the first request. Leaving it unset can change the mapping at midnight
+-- even though the continuation preserves the original query fields.
 nextStockPage :: Maybe PageToken -> StockHistory -> Maybe StockHistory
 nextStockPage (Just token) query | not (Text.null (unPageToken token)) =
   Just query { stockPageToken = Just token }

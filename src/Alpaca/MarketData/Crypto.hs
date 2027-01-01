@@ -127,7 +127,7 @@ cryptoSnapshots = latest ["snapshots"]
 data CryptoPage a
   = -- | Historical observations grouped by currency pair.
     CryptoPage
-      { cryptoRows :: Map Text [a] -- ^ Returned observations in provider order.
+      { cryptoRows :: Map Text [a] -- ^ Array order within each symbol. Map traversal uses key order.
       , cryptoPageToken :: Maybe PageToken -- ^ Opaque cursor for the next request with the same filters.
       }
   deriving (Eq, Show)

@@ -199,7 +199,10 @@ data BarKind
 -- high/low and volume updates. The weight can differ from bar volume.
 -- Trade count follows volume eligibility. Other stock and option intervals
 -- aggregate constituent bars, summing counts and weighting each constituent
--- VWAP by its bar volume.
+-- VWAP by its bar volume. A stock interval with only an odd-lot print
+-- can have executions but no bar. This emission rule is independent of
+-- accepting zero-valued fields locally. The option and longer-interval
+-- rules describe REST aggregation. This stream decodes stock and crypto bars.
 -- Stock daily bars use the New York day. Interpret the UTC timestamp
 -- with that boundary when grouping stock activity.
 data MarketBar

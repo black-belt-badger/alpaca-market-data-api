@@ -40,7 +40,9 @@ import Alpaca.Models (PageToken (..))
 -- high/low and volume updates. The weight can differ from bar volume.
 -- Trade count follows volume eligibility. Other stock and option intervals
 -- aggregate constituent bars, summing counts and weighting each constituent
--- VWAP by its bar volume.
+-- VWAP by its bar volume. A stock interval with only an odd-lot print
+-- can have executions but no bar. This emission rule is independent of
+-- accepting zero-valued fields locally.
 -- Stock daily bars use the New York day. Interpret the UTC timestamp
 -- with that boundary when grouping stock activity.
 data StockBar
@@ -84,6 +86,8 @@ instance FromJSON TradeUpdate where
 -- REST permits negative prices. The stream rejects them.
 -- An omitted @u@ means the provider considers this print valid.
 -- An unfamiliar supplied label is retained as 'UnknownUpdate'.
+-- Historical facility coverage starts on 14 December 2026. A missing
+-- field on an older print does not establish that no facility was used.
 data StockTrade
   = -- | Report a stock execution with venue and trade identifiers.
     StockTrade
@@ -166,7 +170,7 @@ instance FromJSON DailyAuctions where
 data StockPage a
   = -- | Historical rows grouped by symbol, with optional currency.
     StockPage
-      { pageRows :: Map Text [a] -- ^ Returned observations in provider order.
+      { pageRows :: Map Text [a] -- ^ Array order within each symbol. Map traversal uses key order.
       , pageToken :: Maybe PageToken -- ^ Opaque continuation returned by the service.
       , pageCurrency :: Maybe Text -- ^ Currency code accompanying the amounts.
       }

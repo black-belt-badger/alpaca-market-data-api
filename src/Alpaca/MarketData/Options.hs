@@ -240,7 +240,7 @@ instance FromJSON OptionExchanges where
 data OptionPage a
   = -- | Historical rows indexed by contract.
     OptionPage
-      { optionRows :: Map Text [a] -- ^ Returned observations in provider order.
+      { optionRows :: Map Text [a] -- ^ Array order within each symbol. Map traversal uses key order.
       , optionPageToken :: Maybe PageToken -- ^ Opaque cursor for the next request with the same filters.
       , optionCurrency :: Maybe Text -- ^ Currency code accompanying the amounts.
       }
@@ -290,7 +290,9 @@ instance FromJSON OptionSnapshots where
 -- high/low and volume updates. The weight can differ from bar volume.
 -- Trade count follows volume eligibility. Other stock and option intervals
 -- aggregate constituent bars, summing counts and weighting each constituent
--- VWAP by its bar volume.
+-- VWAP by its bar volume. A stock interval with only an odd-lot print
+-- can have executions but no bar. This emission rule is independent of
+-- accepting zero-valued fields locally.
 data OptionBar
   = -- | Aggregate option trades for one interval.
     OptionBar

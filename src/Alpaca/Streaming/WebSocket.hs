@@ -124,6 +124,10 @@ converged _ = False
 -- inspection. An application can handle them as they arrive. Acknowledgement
 -- ends the fixture with a simulated disconnect. Exhaustion also disconnects.
 -- Inspect 'Right' for 'SessionFailed' and 'UpdateRejected' as well as a gap.
+-- This short fixture returns only 'Left' on a malformed later message and
+-- loses its accumulated list. In a transport, handle successful frames as
+-- they arrive. Keep their results outside the next call, discard the failed
+-- connection and surface 'PossibleGap' via 'disconnect' on the last good state.
 --
 -- @
 -- walkBars :: Text -> Text -> Frame -> Frame -> [Frame] -> Either Text (BasicSession, [SessionEvent])
