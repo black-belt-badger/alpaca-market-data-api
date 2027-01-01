@@ -63,8 +63,10 @@ decodeResponse :: FromJSON response
                => Endpoint request response -> BS.ByteString -> Either String response
 decodeResponse _ = decodeUniqueJson
 
--- | The caller still owns transport, headers and URL encoding. Never interpret
--- non-success statuses as a successful response, even when the payload is JSON.
+-- | Match the configured status exactly, then check the declared body format.
+-- A different status yields 'UnexpectedStatus'. The configured status can be
+-- any 'Int', including a non-2xx value. The caller handles transport, headers
+-- and URL encoding.
 decodeHttpResponse :: FromJSON response
                    => Endpoint request response -> Int -> BS.ByteString
                    -> Either ResponseError response

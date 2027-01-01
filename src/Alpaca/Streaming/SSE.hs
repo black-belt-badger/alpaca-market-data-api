@@ -22,7 +22,7 @@ import qualified Data.Text.Encoding as UTF8
 data SSERecord
   = -- | A complete server-sent event with joined data lines.
     SSERecord
-      { sseEvent :: Text -- ^ Event name supplied by the SSE stream.
+      { sseEvent :: Text -- ^ Event name, defaulting to @message@ when absent or empty.
       , sseId :: Text -- ^ Persistent SSE identifier, separate from the JSON payload.
       , sseData :: Text -- ^ Data lines joined with newline characters.
       }

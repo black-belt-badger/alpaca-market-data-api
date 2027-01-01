@@ -225,7 +225,8 @@ instance FromJSON StreamMessage where
         _ -> pure (StreamData messageType (Object o))
 
 -- | Parse a complete JSON array. This low-level replay decoder permits
--- mixed batches. Use the Basic session for control sequencing and framing.
+-- mixed batches. Reassemble WebSocket messages in the transport.
+-- Use the Basic session to check control sequencing.
 decodeJsonFrame :: BS.ByteString -> Either String [StreamMessage]
 decodeJsonFrame bytes = do
   checkExponents bytes
