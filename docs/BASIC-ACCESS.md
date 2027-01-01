@@ -1,36 +1,94 @@
 # Market Data Basic access
 
-See Alpaca's [Market Data plans](https://docs.alpaca.markets/us/docs/about-market-data-api) and
-[US Market Data OpenAPI](https://docs.alpaca.markets/openapi/market-data-api.json)
-for provider scope and limits. Account entitlements can change.
+**1 January 2027 · Individual Trading API accounts.** Choose the feed
+explicitly. For a current US stock quote on Basic, request `iex`. For
+consolidated history, use `sip` with an explicit end at least 15 minutes
+in the past. A successful IEX request says nothing about current SIP access.
 
-## Baseline availability checks
+The [plan table][plans] lists 200 historical calls per minute for Basic
+stocks and options, 30 stock stream symbols and 200 option quote subscriptions.
+Do not add the two request allowances together. Check the returned rate
+headers. [Most users][stream] have one active connection per endpoint.
+Broker partner plans have different limits.
 
-The 27 December 2026 audit recorded HTTP 200 on sampled inputs for 49 REST
-operations and a successful corporate-actions SSE handshake. It sampled all 18
-stock routes using older SIP data for auctions, tape C for conditions and IEX
-elsewhere. The audit established sample access. The synthetic suites exercise
-the published request and payload contracts.
+## REST and SSE
 
-On 29 December 2026, the Hackage 0.1.0.0 Demo returned four bars over two pages
-for both public BTC/USD history and Basic IEX. The original source archives
-and the public Git baseline have identical file contents.
+The linked inventories list every path, builder and query. Counts below
+are distinct GET paths. A sample means the dated check below succeeded
+for selected inputs. It does not establish access to every variant.
+
+| Inventory | Paths | Basic selection and limits | Source |
+| --- | ---: | --- | --- |
+| [Stock bars, trades and quotes](US-STOCKS.md), single and multiple | 6 | IEX covers one exchange. For SIP history apply the 15-minute cutoff. An older BOATS bars sample worked. Keep recent BOATS, Bruce and OTC access separate. | [Stock FAQ][faq], [feed selectors][schema] |
+| [Stock auctions](US-STOCKS.md), single and multiple | 2 | SIP only, use older history. No IEX substitute. | [Auction feed][schema], [SIP cutoff][faq] |
+| [Latest bars, trades, quotes and snapshots](US-STOCKS.md), single and multiple | 8 | Current IEX, 15-minute delayed SIP or derived overnight. Earlier latest-trade samples worked for the last two. Current SIP, BOATS, Bruce and OTC require separate checks. | [Latest feeds][schema], [FAQ][faq] |
+| [Stock exchanges and conditions](US-STOCKS.md) | 2 | Exchange codes use the latest feed set, default SIP. Conditions select tick type and tape. Metadata grants no quote access. | [Stock metadata][schema] |
+| [Option bars and trades](BASIC-REST.md) | 2 | Use history ending at least 15 minutes ago. No feed switch on these routes. | [Options limits][plans], [queries][schema] |
+| [Latest option quotes and trades, snapshots and chains](BASIC-REST.md) | 4 | Choose `indicative` for modified quotes and delayed trades. Official OPRA requires entitlement. | [Option feed][schema] |
+| [Option conditions and exchanges](BASIC-REST.md) | 2 | Sampled metadata. No pricing feed selector. | [Option metadata][schema] |
+| [Crypto bars, trades and quotes](BASIC-REST.md) | 3 | Historical crypto is the documented authentication exception. See locations below. | [Authentication][plans], [locations][schema] |
+| [Crypto latest bars, trades, quotes, books and snapshots](BASIC-REST.md) | 5 | Authenticate. The anonymous history exception does not extend to latest data. | [Authentication][plans], [locations][schema] |
+| [News](BASIC-REST.md) | 1 | Sampled article queries. Content availability and redistribution rights are separate. | [Historical news](https://docs.alpaca.markets/us/docs/historical-news-data) |
+| [Most active stocks and movers](BASIC-REST.md) | 2 | Sampled rankings. A stock ranking derived from SIP does not grant a SIP stream. | [Screeners][schema] |
+| [Event contract pricing and catalog](EVENTS.md) | 11 | Seven pricing paths for Kalshi and four catalog paths. Sampled requests only. | [Event contracts][schema] |
+| [Corporate actions](EVENTS.md) | 1 | Sampled REST queries. Keep continuation filters fixed. | [Corporate actions][schema] |
+| [Corporate actions SSE](EVENTS.md#alpacastreamingcorporateactions) | 1 stream | An authenticated handshake succeeded. Mutation delivery, replay retention and entitlement for every event remain unverified. | [Events endpoint][schema] |
 
 ## Crypto history
 
-The baseline audit identified 14 October 2025 as the historical quotes start
-for the `us-1` selection. Location and historical availability can differ.
-The documented unauthenticated exception covers historical crypto.
+The schema lists `us`, `us-1`, `eu-1`, `us-2` and `bs-1` for crypto REST.
+It describes the first three as Alpaca US, Kraken US and Kraken EU.
+Leave service for the last two unverified. The December audit found
+14 October 2025 as the start of historical quotes for `us-1` only.
 
 ## WebSockets
 
-The [stream table](WEBSOCKETS.md#select-a-stream) lists the tested offline
-contracts and the channels acknowledged during the baseline probes. The
-Hackage 0.1.0.0 release checks separately observed one FAKEPACA test bar and
-one matched BTC/USD quote from the US crypto production stream.
+The [path and channel table](WEBSOCKETS.md#select-a-stream) records one
+acknowledged channel on each of nine production paths. An acknowledgement
+does not establish that a payload arrived. The test stream is separate.
+
+| Stream | Selection | Source |
+| --- | --- | --- |
+| Stocks | `/v2/iex` is real time on one venue. `/v2/delayed_sip` trails by 15 minutes. `/v1beta1/overnight` is derived, with indicative quotes and trades delayed by 15 minutes. Keep `/v2/sip` and `/v1beta1/boats` outside the Basic session. | [Stocks](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data), [derived feed](https://docs.alpaca.markets/us/docs/historical-stock-data-1), [plan][plans] |
+| Options | `/v1beta1/indicative` uses MessagePack, modified quotes and delayed trades. No wildcard quotes. `/v1beta1/opra` is outside the Basic session. | [Options](https://docs.alpaca.markets/us/docs/real-time-option-data), [feed definitions][schema] |
+| Crypto | Live market streams, with prior acknowledgements on `/v1beta3/crypto/{loc}` for `us`, `us-1` and `eu-1`. | [Crypto](https://docs.alpaca.markets/us/docs/real-time-crypto-pricing-data) |
+| News | Real-time articles on `/v1beta1/news`. Prior acknowledgement only. | [News](https://docs.alpaca.markets/us/docs/streaming-real-time-news) |
+| Event contracts | Real-time trades and quotes on `/v1/event_contracts/kalshi`. Prior acknowledgement for trades. | [Kalshi](https://docs.alpaca.markets/us/docs/real-time-event-contract-data) |
+| Test | `/v2/test` with `FAKEPACA` exercises the protocol independently of market hours. | [Test stream][stream] |
 
 ## Restricted access
 
-Current consolidated equity feeds and OPRA require the appropriate data
-entitlement. International equities, indices, fixed income, logos and other
-partner products can have separate access requirements.
+No newly free capability was established in this review. The [US schema][schema]
+is byte-identical to the 28 December [snapshot](US-STOCKS.md#feeds-and-evidence).
+Its 64 paths comprise the 49 REST paths above, one SSE stream and 14 paths
+outside this package. The latter are seven international stock paths, four
+index paths, two fixed-income paths and one logo path.
+
+All [v3 international stock feeds](https://docs.alpaca.markets/us/docs/real-time-stock-data-v3)
+require subscriptions, including delayed London REST data. The REST selectors
+are `delayed_xlon`, `euroctp`, `xetr`, `xhkg`, `xlon` and `xsau`.
+[Index data](https://docs.alpaca.markets/us/docs/real-time-index-data) has
+separate entitlements [per index][schema]. Fixed-income prices, quotes and logos
+remain unverified. An unchanged schema alone cannot settle plan access.
+
+## Baseline availability checks
+
+On 27 December 2026 the baseline audit recorded HTTP 200 on sampled inputs
+for 49 REST paths and a corporate-actions SSE handshake. The 18 stock
+samples used older SIP auctions, tape C conditions and IEX where applicable.
+On 29 December the Hackage 0.1.0.0 Demo returned four bars over two pages
+for both public BTC/USD history and Basic IEX. Release checks also observed
+one test bar and one matched US crypto quote.
+
+The January comparison used public documentation and offline tests only.
+Run `stack test` and `bash scripts/check-external-consumer.sh` as described
+in the [verification guide](../README.md#verify-the-package).
+A plausible page under HTTP 403 must fail. An SSE refusal must not open
+a stream. WebSocket error 409 means insufficient entitlement, while 406
+indicates a connection limit. Neither silence nor a rejected request
+justifies switching feeds without telling the caller.
+
+[plans]: https://docs.alpaca.markets/us/docs/about-market-data-api
+[faq]: https://docs.alpaca.markets/us/docs/market-data-faq
+[schema]: https://docs.alpaca.markets/openapi/market-data-api.json
+[stream]: https://docs.alpaca.markets/us/docs/streaming-market-data
