@@ -148,12 +148,14 @@ before requesting access. Acknowledgement alone does not verify delivery.
 
 With GHC 9.10.3, a prepared Cabal cache and a fresh local bin directory,
 install the [published Demo](https://hackage.haskell.org/package/alpaca-market-data-demo-0.1.0.1).
+The TLS constraint reproduces the cached offline build only. It does
+not change the library bounds or prescribe a version for deployments.
 Run without account settings. The default example reads synthetic bars
 across two pages, then shows a disconnect with a missing minute. The
 rehearsal checks 64 scenarios. Neither command establishes paid access.
 
 ```sh
-cabal install --offline alpaca-market-data-demo-0.1.0.1 --installdir="$PWD/bin" --install-method=copy
+cabal install --offline --constraint='tls == 2.7.3' alpaca-market-data-demo-0.1.0.1 --installdir="$PWD/bin" --install-method=copy
 ./bin/alpaca-market-data-demo --offline
 ./bin/alpaca-market-data-demo --rehearse
 ```
