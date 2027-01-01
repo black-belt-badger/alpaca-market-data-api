@@ -132,3 +132,7 @@ e250d51e252afb10cb87c61fb1158a22d619fa3e04476ac1da37ebce18803ff1  test/fixtures/
 9dcd98b724b0d21e5594b01dde44ecb1707b57b612582aad661aff672b8829a1  test/fixtures/streaming/typed-news.json
 2feda595c66d4e8cc66feb9515a38c4da068b309f064be7f9c5b47c994155223  test/fixtures/streaming/typed-stock.json
 ```
+
+[BatchSpec](../test/BatchSpec.hs) constructs two invented one-minute stock
+series for KITE and WIND on 5 January 2032. Volumes, prices, timestamps,
+the cursor, malformed fields and the unknown update tag are synthetic.

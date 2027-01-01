@@ -13,6 +13,7 @@ import qualified BasicSpec
 import qualified EventContractsSpec
 import qualified CorporateActionsSpec
 import qualified StockSpec
+import qualified BatchSpec
 import qualified StreamingSpec
 import qualified SessionSpec
 import qualified EventsSpec
@@ -29,6 +30,7 @@ main = hspec $ do
   EventContractsSpec.spec
   CorporateActionsSpec.spec
   StockSpec.spec
+  BatchSpec.spec
   StreamingSpec.spec
   SessionSpec.spec
   EventsSpec.spec
