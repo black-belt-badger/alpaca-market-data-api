@@ -37,7 +37,8 @@ restBaseUrl :: MarketServer -> Text
 restBaseUrl MarketProduction = "https://data.alpaca.markets"
 restBaseUrl MarketSandbox = "https://data.sandbox.alpaca.markets"
 
--- | Chronological order. News sorts on update time.
+-- | Time order within each symbol on symbol-first endpoints. A page
+-- spanning symbols need not be globally chronological. News uses update time.
 data Sort
   = Asc -- ^ Earliest first.
   | Desc -- ^ Latest first.

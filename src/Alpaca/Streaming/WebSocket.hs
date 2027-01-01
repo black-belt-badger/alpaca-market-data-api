@@ -59,6 +59,11 @@ data Delivery
 -- | Only 'DataEvent' with 'Matched' represents known, subscribed data.
 -- Acknowledgement establishes the active set, which can still differ from
 -- intent if the caller changed it while a command was in flight.
+-- During a pending update, codes 400, 405, 410, 413 and 414 produce
+-- 'UpdateRejected'. The confirmed subscriptions remain active on this
+-- connection. Call 'setSubscriptions' to resolve the refusal before
+-- sending another change. Other codes such as 406 produce 'SessionFailed',
+-- as does any provider error outside an update.
 data SessionEvent
   = Connected -- ^ The provider sent its welcome message.
   | Authenticated -- ^ The provider accepted authentication.
@@ -169,9 +174,12 @@ disconnect :: BasicSession -> (BasicSession, SessionEvent)
 disconnect (Session _ _ state held) =
   (Session AwaitingWelcome Idle (resetOnDisconnect state) held, PossibleGap)
 
--- | Process one nonempty data batch or a single control. Provider refusals
--- are typed events. A malformed or out-of-order frame fails atomically.
--- Treat 'Left' as a protocol failure and discard the connection.
+-- | Process a complete message. A 'Left' returns no partial events or
+-- updated session. Discard that connection. A 'Right' can still contain
+-- 'SessionFailed'. After decoding, a lone provider error takes precedence
+-- over an expired authentication deadline. Otherwise, when authentication
+-- has timed out, report the terminal timeout before checking batch order,
+-- even for an unexpected control or an empty decoded batch.
 receiveFrame :: NominalDiffTime -> Frame -> BasicSession
              -> Either Text (BasicSession, [SessionEvent])
 receiveFrame elapsed frame session@(Session phase pending state held)

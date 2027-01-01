@@ -71,7 +71,8 @@ basicProductionFeeds =
   , OptionIndicative, StreamNews, StreamKalshi
   ]
 
--- | Wire formats offered by the feed. A frame holds a batch of messages.
+-- | Wire formats offered by the feed. Supply each batch as one
+-- complete, reassembled WebSocket message.
 -- The Basic session in "Alpaca.Streaming.WebSocket" selects JSON when
 -- available and decodes binary frames only for options.
 data StreamEncoding
@@ -85,7 +86,8 @@ streamEncoding OptionOpra = MsgPackOnly
 streamEncoding OptionIndicative = MsgPackOnly
 streamEncoding _ = JsonOrMsgPack
 
--- | The publicly documented always-on test stream has a production host.
+-- | Build the stream URL. 'Sandbox' rejects both 'StreamTest' and
+-- 'StreamKalshi'. A URL alone does not establish access to a feed.
 streamUrl :: StreamEnvironment -> StreamFeed -> Either Text Text
 streamUrl Sandbox StreamTest = Left "test stream has no documented sandbox URL"
 streamUrl Sandbox StreamKalshi = Left "event contracts have no Market Data sandbox stream"
