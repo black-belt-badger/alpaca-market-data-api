@@ -136,6 +136,80 @@ a stream. WebSocket error 409 means insufficient entitlement, while 406
 indicates a connection limit. Neither silence nor a rejected request
 justifies switching feeds without telling the caller.
 
+## Restricted testing proposal
+
+**1 January 2027 · Draft only.** No outreach, purchase, agreement, new
+permissions or online checks are approved. Keep the [access issue](https://github.com/black-belt-badger/alpaca-market-data-api/issues/5)
+open for the maintainer's decision. Check the [Basic matrix](#rest-and-sse),
+[stream coverage](#websockets) and [dated observations](#baseline-availability-checks)
+before requesting access. Acknowledgement alone does not verify delivery.
+
+### Reproduce the baseline
+
+With GHC 9.10.3, a prepared Cabal cache and a fresh local bin directory,
+install the [published Demo](https://hackage.haskell.org/package/alpaca-market-data-demo-0.1.0.1).
+Run without account settings. The default example reads synthetic bars
+across two pages, then shows a disconnect with a missing minute. The
+rehearsal checks 64 scenarios. Neither command establishes paid access.
+
+```sh
+cabal install --offline alpaca-market-data-demo-0.1.0.1 --installdir="$PWD/bin" --install-method=copy
+./bin/alpaca-market-data-demo --offline
+./bin/alpaca-market-data-demo --rehearse
+```
+
+### Draft for Alpaca support
+
+Could you offer temporary, read-only, non-production access for compatibility
+tests of a Haskell Market Data library? We would first like to check real-time
+SIP, OPRA and direct BOATS. We propose a no-cost 72-hour window starting
+at a mutually agreed UTC time, spanning US daytime and overnight sessions.
+Please tell us which test hosts, delays, calendars, message formats, request
+and connection limits, partner restrictions and agreements apply per feed.
+
+| Priority feed | Proposed HTTP and WebSocket sample | Comparison |
+| --- | --- | --- |
+| SIP | AAPL latest quote, recent minute bars and `/v2/sip` quotes | IEX is one venue. Delayed SIP trails by 15 minutes. |
+| OPRA | One approved AAPL option contract, latest quote and `/v1beta1/opra` MessagePack quotes | Indicative quotes are modified and trades delayed. |
+| BOATS | AAPL latest quote, recent bars and `/v1beta1/boats` quotes | Older BOATS history and the derived overnight stream do not establish direct real-time access. |
+
+Are the following separate arrangements? We would only use samples and
+operations you confirm are available for this purpose.
+
+| Product | One proposed check per operation |
+| --- | --- |
+| Bruce ATS | AAPL history and latest quote via HTTP. Is any test socket available? |
+| International | London `BT.A:XLON`, v3 HTTP and `/v3/stocks/xlon`. Which delays apply to `delayed_xlon` versus `xlon`? |
+| Index | SPX values and bars via HTTP, then `/v1beta1/indices` values. Is a per-index sandbox subscription available? |
+| Fixed income | Latest price and quote via HTTP for one provider-selected US Treasury ISIN. Is each Broker-only? |
+| Logos | AAPL PNG via HTTP with `placeholder=false`. What image-use restrictions apply? |
+| OTC | History and latest quote for one approved OTC symbol. Is this restricted to subscribed broker partners? |
+
+Across all feeds, we propose at most 40 data GETs, at most four per minute,
+and at most six WebSocket connections, one at a time, one symbol each,
+for at most 60 seconds or 20 received messages each, whichever comes first.
+No automatic retries, trading or account changes. We would stop on denial,
+unexpected limits or expiry. Stricter provider limits take precedence.
+
+We propose processing responses in memory only, without raw logs or stored
+images, and discarding them immediately after each assertion. May we keep
+only a dated pass, denial or inconclusive result per operation and feed?
+Please specify any retention and deletion requirements. Separately, may we
+publish invented examples, synthetic fixtures and derived documentation?
+We will not redistribute provider data. Where access is unavailable, could
+you offer a simulator or authorized test fixtures and clarify their permitted
+use? Please confirm automatic expiry, removal steps and any renewal process.
+
+### Maintainer follow-up
+
+Only after a decision approving the final text, use [official support](https://alpaca.markets/support)
+or the partnership channel Alpaca designates. Record the date, product,
+decision, approved operations, usage and storage terms, UTC expiry and removal
+or renewal instructions without identifying the account. Keep each unanswered
+or declined row unverified. A grant requires a separate opt-in test plan.
+At expiry stop all checks, close connections, remove temporary access and
+verify deletion under the agreed terms. Do not renew automatically.
+
 [nms]: https://docs.alpaca.markets/us/docs/nms-exchanges-235-overnight-dec-6-2026-faq
 [derived]: https://docs.alpaca.markets/us/docs/historical-stock-data-1
 [night]: https://docs.alpaca.markets/us/docs/245-trading-for-trading-api
