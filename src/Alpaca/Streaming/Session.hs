@@ -149,6 +149,9 @@ authenticationTimedOut elapsed phase =
 
 -- | Validate the order of welcome and authentication messages. Provider
 -- error text is not retained in state because it may be sensitive.
+-- While awaiting welcome or authentication, a provider error returns
+-- 'Right' with a 'SessionRejected' phase (402 means invalid credentials).
+-- Check that phase before proceeding. Unexpected messages return 'Left'.
 advanceSession :: SessionPhase -> StreamMessage -> Either Text SessionPhase
 advanceSession phase message = case (phase, message) of
   (AwaitingWelcome, StreamSuccess "connected") -> Right AwaitingAuthentication

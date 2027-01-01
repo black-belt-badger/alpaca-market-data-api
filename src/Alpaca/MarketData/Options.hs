@@ -44,19 +44,19 @@ options suffix = get (["v1beta1","options"] ++ suffix)
 history :: Text -> HistoryQuery -> Maybe Timeframe -> Either Text (Endpoint () a)
 history kind q frame = options [kind] <$> historyParameters (Just 100) q frame
 
--- | Aggregates for up to 100 contracts. Limit 1–10,000 rows across contracts.
+-- | Aggregates for 1–100 contracts. Limit 1–10,000 rows across contracts.
 optionBarsWith :: HistoryQuery -> Timeframe -> Either Text (Endpoint () (OptionPage OptionBar))
 optionBarsWith q frame = history "bars" q (Just frame)
 
--- | Historical trades grouped by contract. History has no feed parameter.
+-- | Historical trades grouped by contract for 1–100 symbols. History has no feed parameter.
 optionTradesWith :: HistoryQuery -> Either Text (Endpoint () (OptionPage OptionTrade))
 optionTradesWith q = history "trades" q Nothing
 
--- | Original bars interface. Use 'optionBarsWith' for date bounds and response currency.
+-- | Original bars interface for 1–100 contracts. Use 'optionBarsWith' for date bounds and response currency.
 optionBars :: MarketQuery -> Timeframe -> Either Text (Endpoint () BarsPage)
 optionBars q frame = history "bars" (fromMarketQuery q) (Just frame)
 
--- | Original trades interface. Use 'optionTradesWith' for strict option rows.
+-- | Original trades interface for 1–100 contracts. Use 'optionTradesWith' for strict option rows.
 optionTrades :: MarketQuery -> Either Text (Endpoint () TradesPage)
 optionTrades q = history "trades" (fromMarketQuery q) Nothing
 
@@ -76,11 +76,13 @@ latest kind contracts feed = do
   symbols <- symbolsValue (Just 100) contracts
   pure $ options [kind,"latest"] (("symbols",symbols) : optional "feed" (feedText <$> feed))
 
--- | Most recent quote per available contract.
+-- | Most recent quote per available contract. Supply 1–100 contract symbols.
+-- Invalid counts or symbols return 'Left'. See 'OptionFeed' for access.
 optionLatestQuotes :: [Text] -> Maybe OptionFeed -> Either Text (Endpoint () (OptionLatest OptionQuote))
 optionLatestQuotes = latest "quotes"
 
--- | Most recent trade per available contract.
+-- | Most recent trade per available contract. Supply 1–100 contract symbols.
+-- Invalid counts or symbols return 'Left'. See 'OptionFeed' for access.
 optionLatestTrades :: [Text] -> Maybe OptionFeed -> Either Text (Endpoint () (OptionLatest OptionTrade))
 optionLatestTrades = latest "trades"
 
@@ -117,7 +119,8 @@ snapshotParameters q = do
     ++ optional "updated_since" since ++ optional "limit" (shown <$> snapshotLimit q)
     ++ optional "page_token" token
 
--- | Latest observations for a selection of contract symbols.
+-- | Latest observations for 1–100 contract symbols. Invalid counts, symbols
+-- or snapshot parameters return 'Left'. Continue with 'nextSnapshotPage'.
 optionSnapshots :: [Text] -> SnapshotQuery -> Either Text (Endpoint () OptionSnapshots)
 optionSnapshots contracts q = do
   symbols <- symbolsValue (Just 100) contracts

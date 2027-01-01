@@ -424,7 +424,7 @@ data Series
       , seriesDescription :: Maybe Text -- ^ Description of this family of events.
       , seriesType :: Maybe Text -- ^ Provider series classification.
       , recurrenceLabel :: Maybe Text -- ^ Frequency or recurrence description.
-      , seriesVolume :: Maybe Decimal -- ^ Traded volume as reported for the instrument.
+      , seriesVolume :: Maybe Decimal -- ^ Lifetime volume for the series, when supplied.
       }
   deriving (Eq, Show)
 instance FromJSON Series where

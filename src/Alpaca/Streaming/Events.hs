@@ -389,7 +389,10 @@ data Orderbook = Orderbook
   } deriving (Eq, Show)
 
 -- | Start with 'Nothing' and wait for a reset. Apply in wire order.
--- A quantity replaces the previous quantity at that price.
+-- A positive quantity replaces the previous quantity at that price. Zero
+-- deletes it. A negative price or quantity, or a symbol different from
+-- the previous book, returns 'Left' even on reset. Without a previous book,
+-- only an explicit reset can start one.
 applyOrderbook :: Maybe Orderbook -> CryptoOrderbook -> Either Text Orderbook
 applyOrderbook previous update = do
   let symbol = orderbookSymbol update
