@@ -14,8 +14,9 @@ each supported path to its entire **offline** contract. The last column
 lists the one channel acknowledged per production path in the
 [baseline inventory](BASIC-ACCESS.md#websockets).
 Live delivery and actual entitlement for individual pairs remain unverified
-by this package. In particular, derived overnight quotes are indicative
-and trades delayed. Silence cannot establish a feed restriction.
+by this package. Derived overnight trades are delayed by 15 minutes
+and adjusted to the spread. See [the feed description](https://docs.alpaca.markets/us/docs/historical-stock-data-1).
+Silence cannot establish a feed restriction.
 
 | Feed | Production path | Channel group | Baseline acknowledgement |
 | --- | --- | --- | --- |
