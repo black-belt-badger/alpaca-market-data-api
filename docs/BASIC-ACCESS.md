@@ -19,9 +19,9 @@ for selected inputs. It does not establish access to every variant.
 
 | Inventory | Paths | Basic selection and limits | Source |
 | --- | ---: | --- | --- |
-| [Stock bars, trades and quotes](US-STOCKS.md), single and multiple | 6 | IEX covers one exchange. For SIP history apply the 15-minute cutoff. An older BOATS bars sample worked. Do not assume recent BOATS or Bruce access. OTC requires a special broker partner subscription. | [Stock FAQ][faq], [feed selectors][schema] |
+| [Stock bars, trades and quotes](US-STOCKS.md), single and multiple | 6 | IEX covers one exchange. For SIP history apply the 15-minute cutoff. Use `boats` for [15-minute delayed historical bars, quotes and trades][night]. Only older bars were sampled. Do not assume current BOATS or Bruce access. OTC requires a special broker partner subscription. | [Stock FAQ][faq], [feed selectors][schema] |
 | [Stock auctions](US-STOCKS.md), single and multiple | 2 | SIP only, use older history. No IEX substitute. | [Auction feed][schema], [SIP cutoff][faq] |
-| [Latest bars, trades, quotes and snapshots](US-STOCKS.md), single and multiple | 8 | Current IEX, 15-minute delayed SIP or derived overnight ([indicative latest quotes](https://docs.alpaca.markets/us/docs/245-trading-for-trading-api)). Earlier latest-trade samples worked for the last two. Current SIP requires a subscription, including snapshots. OTC is restricted to specially subscribed broker partners. Keep direct BOATS and Bruce separate from derived data. | [Latest feeds][schema], [FAQ][faq] |
+| [Latest bars, trades, quotes and snapshots](US-STOCKS.md), single and multiple | 8 | Current IEX or 15-minute delayed SIP. [Basic overnight][night] uses `overnight` for latest bars, snapshots, real-time indicative quotes and trades delayed by 15 minutes. Direct BOATS latest quotes, trades and snapshots are listed under Algo Trader Plus. Current SIP requires a subscription, including snapshots. OTC is restricted to specially subscribed broker partners. Bruce access is unverified here. | [Latest feeds][schema], [FAQ][faq] |
 | [Stock exchanges and conditions](US-STOCKS.md) | 2 | Exchange codes use the latest feed set, default SIP. Conditions select tick type and tape. Metadata grants no quote access. | [Stock metadata][schema] |
 | [Option bars and trades](BASIC-REST.md) | 2 | Use history ending at least 15 minutes ago. No feed switch on these routes. | [Options limits][plans], [queries][schema] |
 | [Latest option quotes and trades, snapshots and chains](BASIC-REST.md) | 4 | Choose `indicative` for modified quotes and delayed trades. Official OPRA requires entitlement. | [Option feed][schema] |
@@ -58,7 +58,7 @@ does not establish that a payload arrived. The test stream is separate.
 
 ## Restricted access
 
-No newly free capability was established in this review. The [US schema][schema]
+The [Trading API guide][night] confirms delayed BOATS quotes and trades alongside bars on the free plan. This extends the documented coverage of our earlier sample. We found no evidence of when that access began or of a new plan change. The [US schema][schema]
 is byte-identical to the 28 December [snapshot](US-STOCKS.md#feeds-and-evidence).
 Its 64 paths comprise the 49 REST paths above, one SSE stream and 14 paths
 outside this package. The latter are seven international stock paths, four
@@ -88,6 +88,7 @@ a stream. WebSocket error 409 means insufficient entitlement, while 406
 indicates a connection limit. Neither silence nor a rejected request
 justifies switching feeds without telling the caller.
 
+[night]: https://docs.alpaca.markets/us/docs/245-trading-for-trading-api
 [plans]: https://docs.alpaca.markets/us/docs/about-market-data-api
 [faq]: https://docs.alpaca.markets/us/docs/market-data-faq
 [schema]: https://docs.alpaca.markets/openapi/market-data-api.json

@@ -105,10 +105,13 @@ establish sample access only. See the [access comparisons](BASIC-ACCESS.md#restr
 | Operations | Selection and access |
 | --- | --- |
 | Auctions | Only `sip` (also the default). Use older history. |
-| Other H and B | `iex` is available in real time. End Basic `sip` history at least 15 minutes ago. Older `boats` bars worked. `bruce` and `otc` need separate access. |
-| L | `iex`, `delayed_sip` (15 minutes) and derived `overnight` are Basic choices. The latter two were observed on latest trades. Current `sip`, `boats`, `bruce` and `otc` are restricted. |
+| Other H and B | `iex` is available in real time. End Basic `sip` history at least 15 minutes ago. For overnight history select `boats`. Bars, quotes and trades are delayed by 15 minutes on Basic. Earlier samples covered older bars only. |
+| L | `iex`, `delayed_sip` (15 minutes) and derived `overnight` are Basic choices. Derived overnight includes latest bars, snapshots, real-time indicative quotes and 15-minute delayed trades. Current `sip` requires a subscription, including snapshots. Direct BOATS latest trades, quotes and snapshots are listed under Algo Trader Plus. |
 | Exchanges | Same selectors as L, default `sip`. A code can name different venues per feed. Metadata access does not imply price access. |
 | Conditions | Choose `trade` or `quote` and tape A, B or C. Observation tapes can also include N and O. |
+
+See the [retail overnight feed guide](https://docs.alpaca.markets/us/docs/245-trading-for-trading-api).
+The [Market Data FAQ](https://docs.alpaca.markets/us/docs/market-data-faq) limits OTC data to specially subscribed broker partners. Leave Bruce access unverified.
 
 The [US Market Data OpenAPI](https://docs.alpaca.markets/openapi/market-data-api.json)
 1.1 snapshot dated 28 December 2026 has SHA-256
