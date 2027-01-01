@@ -106,6 +106,10 @@ data MarketQuery
   deriving (Eq, Show)
 
 -- | Validate shared history constraints with an optional symbol-count cap.
+-- Reject no symbols, empty names, commas, whitespace, excessive symbol
+-- counts, limits outside 1–10,000, empty cursors and reversed bounds.
+-- This checks ordering only for timestamps. Non-whitespace control
+-- characters can pass here. Use the route builders for wire validation.
 validateMarketQuery :: Maybe Int -> MarketQuery -> Either Text ()
 validateMarketQuery maxSymbols request = do
   let symbols = marketSymbols request
@@ -135,6 +139,8 @@ timeframeText value = case value of
   _ -> Left "invalid aggregation timeframe"
 
 -- | Render a validated legacy query as unescaped pairs.
+-- No validation is performed here. Even 'validateMarketQuery' alone
+-- does not establish that the symbols and times have valid wire forms.
 marketParameters :: MarketQuery -> [(Text, Text)]
 marketParameters request =
   [("symbols", Text.intercalate "," (marketSymbols request))]
@@ -222,6 +228,8 @@ instance FromJSON QuotesPage where
 
 -- | Legacy aggregate shared across asset classes. The trade count and
 -- volume-weighted average price can be omitted on this interface.
+-- A zero-trade crypto bar can use quote midpoints. Its OHLC values
+-- are insufficient evidence of an execution.
 data Bar
   = -- | Prices and volume over one interval.
     Bar

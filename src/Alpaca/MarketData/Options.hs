@@ -264,6 +264,8 @@ instance FromJSON OptionSnapshots where
   parseJSON = withObject "OptionSnapshots" $ \o -> OptionSnapshots <$> o .: "snapshots" <*> cursor o
 
 -- | Volume and trade count are integral. The timestamp starts the interval.
+-- These REST fields accept negative numbers within their types. Decoding
+-- alone does not establish nonnegative OHLC, volume, count or VWAP.
 data OptionBar
   = -- | Aggregate option trades for one interval.
     OptionBar

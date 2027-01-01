@@ -184,11 +184,12 @@ data ActionDetails a
       , gainRates :: GainRates a -- ^ Long-term or short-term components, or both.
       }
   | -- | Cash paid to holders of the security.
+    -- The schema gives no currency or multiplier for the cash rate.
     CashDividend
       { security :: Security -- ^ Security affected by this action.
       , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
       , payments :: PaymentDates -- ^ Available record and payment dates.
-      , rate :: a -- ^ Cash dividend rate for the security. The schema gives no currency or multiplier here.
+      , rate :: a -- ^ Action-specific rate. See the constructor for its basis.
       , special :: Bool -- ^ Whether the dividend is classified as special.
       , foreignIssuer :: Bool -- ^ Whether the issuer is foreign.
       , dividendType :: Maybe DividendType -- ^ Optional classification of the distribution.
@@ -196,12 +197,13 @@ data ActionDetails a
       , dueBillOff :: Maybe Day -- ^ End of the due bill period.
       }
   | -- | Cash consideration for the acquired security.
+    -- Confirm the cash rate currency and basis in the merger terms.
     CashMerger
       { acquiree :: Security -- ^ Security being acquired.
       , buyerSymbol :: Maybe Text -- ^ Buyer symbol, when known.
       , buyerCusip :: Maybe Text -- ^ CUSIP of the identified security when available.
       , buyerIsin :: Maybe Text -- ^ ISIN of the identified security when available.
-      , rate :: a -- ^ Cash merger rate for the acquired security. Confirm the currency and basis in the terms.
+      , rate :: a -- ^ Action-specific rate. See the constructor for its basis.
       , effectiveDate :: Day -- ^ Day on which the change takes effect.
       , payable :: Maybe Day -- ^ Date consideration is payable, if known.
       }
@@ -232,9 +234,10 @@ data ActionDetails a
       , resultsPublicationDate :: Maybe Day -- ^ Publication date for the drawing results.
       }
   | -- | A security redeemed at the supplied rate.
+    -- The wire rate gives no currency or par-value basis.
     Redemption
       { security :: Security -- ^ Security affected by this action.
-      , rate :: a -- ^ Redemption rate. The wire field does not specify a currency or par-value basis.
+      , rate :: a -- ^ Action-specific rate. See the constructor for its basis.
       , payable :: Maybe Day -- ^ Date consideration is payable, if known.
       }
   | -- | Reorganization with possible cash or replacement securities.
@@ -257,10 +260,11 @@ data ActionDetails a
       , payments :: PaymentDates -- ^ Available record and payment dates.
       }
   | -- | Rights issued to holders of the source security.
+    -- Confirm the rights rate basis in the distribution terms.
     RightsDistribution
       { sourceSecurity :: Security -- ^ Security giving rise to the distribution.
       , newSecurity :: Security -- ^ Security after the change.
-      , rate :: a -- ^ Rights distribution rate. Check the entitlement basis in the action terms.
+      , rate :: a -- ^ Action-specific rate. See the constructor for its basis.
       , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
       , rightsPayable :: Day -- ^ Payment date for the rights.
       , rightsRecord :: Maybe Day -- ^ Record date for the rights.
@@ -287,12 +291,13 @@ data ActionDetails a
       , payable :: Maybe Day -- ^ Date consideration is payable, if known.
       }
   | -- | Distribution paid in securities.
+    -- The post-dividend share ratio for a five percent dividend is @1.05@.
     StockDividend
       { security :: Security -- ^ Security affected by this action.
       , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
       , payments :: PaymentDates -- ^ Available record and payment dates.
-      , rate :: a -- ^ Post-dividend share ratio. A five percent stock dividend is @1.05@.
-      , additionalRate :: Maybe a -- ^ Additional distribution rate, if supplied.
+      , rate :: a -- ^ Action-specific rate. See the constructor for its basis.
+      , additionalRate :: Maybe a -- ^ Additional shares per share held, when supplied.
       }
   | -- | Exchange of shares in a merger.
     StockMerger

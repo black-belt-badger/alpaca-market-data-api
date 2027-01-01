@@ -161,6 +161,10 @@ data BarKind
 -- Typed stock bar decoding additionally rejects fractional volume for
 -- minute, daily and updated bars. Negative trade counts and negative
 -- volume-weighted prices fail when supplied.
+-- A zero-trade crypto bar can use quote midpoints. Its OHLC values
+-- are insufficient evidence of an execution.
+-- Prices and volume must be nonnegative. Omit an unavailable count or
+-- VWAP. Explicit null for either fails.
 data MarketBar
   = -- | Values for one symbol and interval.
     MarketBar
@@ -430,6 +434,9 @@ decodeTypedFrame feed bytes
 -- @T@ matching its envelope. Malformed known rows or bad envelopes fail
 -- the whole batch. Unknown matching tags retain their original payload.
 -- Control messages pass through without session sequencing checks.
+-- This entry point trusts the syntax of an already decoded tag. Even
+-- an empty matching tag can pass as unknown. Use the frame decoder to
+-- validate tag syntax on untrusted bytes.
 decodeTypedMessages :: StreamFeed -> [StreamMessage] -> Either String [TypedStreamEvent]
 decodeTypedMessages feed
   | isOptionFeed feed = const $ Left "options streaming requires MsgPack binary frames"

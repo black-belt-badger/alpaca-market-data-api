@@ -27,6 +27,8 @@ import Alpaca.MarketData.Time (parseDay, timestamp)
 import Alpaca.Models (PageToken (..))
 
 -- | The timestamp denotes the beginning of the interval.
+-- These REST fields accept negative numbers within their types. Decoding
+-- alone does not establish nonnegative OHLC, volume, count or VWAP.
 data StockBar
   = -- | Aggregate stock observations for one time interval.
     StockBar

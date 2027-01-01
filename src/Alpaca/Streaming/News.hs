@@ -64,6 +64,9 @@ decodeNewsFrame bytes = decodeJsonFrame bytes >>= decodeNewsMessages
 
 -- | Decode a batch in order. A non-object payload, inconsistent tag or malformed
 -- known article fails the batch. Unknown object tags retain their original value.
+-- This entry point trusts the syntax of an already decoded tag. Even
+-- an empty matching tag can pass as unknown. Use the frame decoder to
+-- validate tag syntax on untrusted bytes.
 decodeNewsMessages :: [StreamMessage] -> Either String [NewsStreamMessage]
 decodeNewsMessages = traverse decodeOne
   where

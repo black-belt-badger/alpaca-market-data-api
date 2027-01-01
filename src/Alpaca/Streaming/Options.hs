@@ -93,6 +93,10 @@ data OptionMessage
 -- stock/crypto JSON frames, but in binary. Accept RFC 3339 strings or
 -- MessagePack Timestamp (-1, 32/64/96 bits) in the event time field.
 -- Extension times are normalized to UTC text in the retained value.
+-- Known trade and quote timestamps allow at most nine fractional digits
+-- on RFC 3339 input. The normalized UTC year must be 0000–9999.
+-- An unsupported feed, malformed binary input or invalid known row
+-- returns 'Left' without a partial batch.
 decodeOptionFrame :: StreamFeed -> ByteString.ByteString -> Either String [OptionMessage]
 decodeOptionFrame feed input
   | not (optionFeed feed) = Left "option MessagePack requires OPRA or indicative feed"

@@ -88,16 +88,16 @@ data SessionPhase
 -- protocol, independently of HTTP status codes. Retain unknown codes without
 -- copying potentially sensitive server text into the session state.
 data ProtocolProblem
-  = InvalidSyntax -- ^ Code 400. The provider could not parse the message.
+  = InvalidSyntax -- ^ Code 400. Check message syntax and symbol format.
   | NotAuthenticated -- ^ Code 401. Authentication is required.
   | InvalidCredentials -- ^ Code 402. Authentication failed.
   | AlreadyAuthenticated -- ^ Code 403. The connection is already authenticated.
   | AuthenticationTimeout -- ^ Code 404. The authentication window expired.
-  | SymbolLimitExceeded -- ^ Code 405. Too many subscribed symbols.
+  | SymbolLimitExceeded -- ^ Code 405. Check symbol limits and prohibited wildcards on event contracts.
   | ConnectionLimitExceeded -- ^ Code 406. The connection quota is exhausted.
   | SlowConsumer -- ^ Code 407. The reader fell behind.
   | InsufficientEntitlement -- ^ Code 409. Subscription does not cover the request.
-  | InvalidSubscriptionAction -- ^ Code 410. Unsupported subscription action.
+  | InvalidSubscriptionAction -- ^ Code 410. Check the action and whether this feed supports the channel.
   | MsgPackRequired -- ^ Code 412. Use MessagePack for this feed.
   | OptionQuoteWildcardNotAllowed -- ^ Code 413. Select option quote symbols explicitly.
   | InvalidSubscriptionSymbol -- ^ Code 414. Check the requested symbol.

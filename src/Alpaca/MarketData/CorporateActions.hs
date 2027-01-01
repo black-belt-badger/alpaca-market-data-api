@@ -28,11 +28,12 @@ import Alpaca.MarketData.Internal
 import Alpaca.MarketData.Time (dayText)
 import Alpaca.Models (PageToken (..))
 
--- | 'Complete' still includes already processed actions with incomplete
--- information. 'AllData' also requests early, unprocessed records.
+-- | Filtering by completeness is separate from processing status.
+-- Processed actions can lack fields. An unprocessed action with all
+-- required fields can also pass the default filter.
 data DataQuality
-  = Complete -- ^ Request processed records, which can still lack individual fields.
-  | AllData -- ^ Include early, unprocessed records too.
+  = Complete -- ^ Exclude only unprocessed actions still missing required fields.
+  | AllData -- ^ Include matching records regardless of field completeness.
   deriving (Eq, Show)
 
 -- | Filters on the inclusive processing date range. Both bounds default

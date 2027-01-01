@@ -495,13 +495,13 @@ data Contract
       , contractTitle :: Text -- ^ Display title supplied by the provider.
       , contractCategories :: [Text] -- ^ Categories associated with this entry.
       , contractTags :: [Text] -- ^ Provider classification tags.
-      , canCloseEarly :: Bool -- ^ Whether the contract can close before its scheduled end.
+      , canCloseEarly :: Bool -- ^ Whether settlement may occur before the scheduled window.
       , contractCurrency :: Text -- ^ Currency code accompanying the amounts.
       , contractUpdatedAt :: UTCTime -- ^ Last revision time in UTC. RFC 3339, fraction truncated after twelve digits.
       , contractSubtitle :: Maybe Text -- ^ Additional title text when supplied.
       , exchangeStatus :: Maybe Text -- ^ Original status on the exchange when available.
-      , openTime :: Maybe UTCTime -- ^ Scheduled opening time in UTC. RFC 3339, fraction truncated after twelve digits.
-      , closeTime :: Maybe UTCTime -- ^ Scheduled closing time in UTC. RFC 3339, fraction truncated after twelve digits.
+      , openTime :: Maybe UTCTime -- ^ Past or future opening time in UTC. RFC 3339, fraction truncated after twelve digits.
+      , closeTime :: Maybe UTCTime -- ^ Past or future closing time in UTC. RFC 3339, fraction truncated after twelve digits.
       , expectedResolution :: Maybe UTCTime -- ^ Expected resolution instant in UTC. RFC 3339, fraction truncated after twelve digits.
       , latestResolution :: Maybe UTCTime -- ^ Latest resolution instant in UTC. RFC 3339, fraction truncated after twelve digits.
       , settlementTime :: Maybe UTCTime -- ^ Actual settlement instant in UTC. RFC 3339, fraction truncated after twelve digits.
