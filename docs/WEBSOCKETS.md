@@ -17,8 +17,9 @@ Live delivery and actual entitlement for individual pairs remain unverified
 by this package. [Overnight exchange data](BASIC-ACCESS.md#overnight-stocks)
 on delayed SIP covers 9 p.m.–4 a.m. ET and excludes ATS data.
 The separate BOATS-derived feed runs from 8 p.m. to 4 a.m. ET.
-Alpaca describes [real-time indicative quotes](https://docs.alpaca.markets/us/docs/245-trading-for-trading-api)
-for that feed. We did not measure WebSocket quote timing.
+The [real-time indicative description](https://docs.alpaca.markets/us/docs/245-trading-for-trading-api)
+applies to REST latest quotes. On this socket, the quote subscription was
+acknowledged. Quote characteristics and timing remain unverified.
 Derived overnight trades are delayed by 15 minutes
 and adjusted to the spread. See [the feed description](https://docs.alpaca.markets/us/docs/historical-stock-data-1).
 Silence cannot establish a feed restriction.

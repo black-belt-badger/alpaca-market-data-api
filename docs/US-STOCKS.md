@@ -106,7 +106,7 @@ establish sample access only. See the [access comparisons](BASIC-ACCESS.md#restr
 | --- | --- |
 | Auctions | Only `sip` (also the default). Use older history. |
 | Other H and B | `iex` is available in real time. End Basic `sip` history at least 15 minutes ago. For overnight history select `boats`. Bars, quotes and trades are delayed by 15 minutes on Basic. Earlier samples covered older bars only. |
-| L | `iex`, `delayed_sip` (15 minutes) and derived `overnight` are Basic choices. Derived overnight includes latest bars, snapshots, real-time indicative quotes and 15-minute delayed trades. Current `sip` requires a subscription, including snapshots. Direct BOATS latest trades, quotes and snapshots are listed under Algo Trader Plus. |
+| L | Use `iex` on Basic. The schema lists `delayed_sip` (15 minutes). Only latest trades were sampled with it. Other delayed REST permissions remain unverified. The free plan lists derived `overnight` for latest bars, snapshots, real-time indicative latest quotes and 15-minute delayed latest trades. The earlier overnight observation covered latest trades only. Current `sip` requires a subscription, including snapshots. Direct BOATS latest trades, quotes and snapshots are listed under Algo Trader Plus. |
 | Exchanges | Same selectors as L, default `sip`. A code can name different venues per feed. Metadata access does not imply price access. |
 | Conditions | Choose `trade` or `quote` and tape A, B or C. Observation tapes can also include N and O. |
 

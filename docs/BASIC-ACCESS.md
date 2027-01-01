@@ -25,8 +25,8 @@ The [BOATS and derived overnight window][night] runs from 8 p.m. to
 least 15 minutes ago. For latest values and snapshots use `feed=overnight`.
 The [latest quote description][night] specifies indicative real-time
 prices. The [derived feed][derived] delays trades by 15 minutes and adjusts
-them to the spread. Treat the quote timing as a feed description. The
-WebSocket probe confirmed a subscription only.
+them to the spread. The quote timing applies to REST latest quotes. WebSocket
+quote characteristics and latency remain unverified.
 
 ## REST and SSE
 
@@ -38,7 +38,7 @@ for selected inputs. It does not establish access to every variant.
 | --- | ---: | --- | --- |
 | [Stock bars, trades and quotes](US-STOCKS.md), single and multiple | 6 | IEX covers one exchange. For SIP history apply the 15-minute cutoff. Use `boats` for [15-minute delayed historical bars, quotes and trades][night]. Only older bars were sampled. Do not assume current BOATS or Bruce access. OTC requires a special broker partner subscription. | [Stock FAQ][faq], [feed selectors][schema] |
 | [Stock auctions](US-STOCKS.md), single and multiple | 2 | SIP only, use older history. No IEX substitute. | [Auction feed][schema], [SIP cutoff][faq] |
-| [Latest bars, trades, quotes and snapshots](US-STOCKS.md), single and multiple | 8 | Current IEX or 15-minute delayed SIP. [Basic overnight][night] uses `overnight` for latest bars, snapshots, real-time indicative quotes and trades delayed by 15 minutes. Direct BOATS latest quotes, trades and snapshots are listed under Algo Trader Plus. Current SIP requires a subscription, including snapshots. OTC is restricted to specially subscribed broker partners. Bruce access is unverified here. | [Latest feeds][schema], [FAQ][faq] |
+| [Latest bars, trades, quotes and snapshots](US-STOCKS.md), single and multiple | 8 | Current IEX. The schema accepts `delayed_sip` (15 minutes). Only latest trades were sampled with it. Basic access to other delayed REST variants is unverified. [Basic overnight][night] uses `overnight` for latest bars, snapshots, real-time indicative quotes and trades delayed by 15 minutes. Direct BOATS latest quotes, trades and snapshots are listed under Algo Trader Plus. Current SIP requires a subscription, including snapshots. OTC is restricted to specially subscribed broker partners. Bruce access is unverified here. | [Latest feeds][schema], [FAQ][faq] |
 | [Stock exchanges and conditions](US-STOCKS.md) | 2 | Exchange codes use the latest feed set, default SIP. Conditions select tick type and tape. Metadata grants no quote access. | [Stock metadata][schema] |
 | [Option bars and trades](BASIC-REST.md) | 2 | Use history ending at least 15 minutes ago. No feed switch on these routes. | [Options limits][plans], [queries][schema] |
 | [Latest option quotes and trades, snapshots and chains](BASIC-REST.md) | 4 | Choose `indicative` for modified quotes and delayed trades. Official OPRA requires entitlement. | [Option feed][schema] |
@@ -66,7 +66,7 @@ does not establish that a payload arrived. The test stream is separate.
 
 | Stream | Selection | Source |
 | --- | --- | --- |
-| Stocks | `/v2/iex` is real time on one venue. `/v2/delayed_sip` trails by 15 minutes, including [overnight NMS, excluding ATS][nms]. `/v1beta1/overnight` is derived from BOATS. The [feed guide][night] describes real-time indicative quotes. Its trades are delayed by 15 minutes and adjusted to the spread. Keep `/v2/sip` and `/v1beta1/boats` outside the Basic session. | [Stocks](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data), [derived feed](https://docs.alpaca.markets/us/docs/historical-stock-data-1), [plan][plans] |
+| Stocks | `/v2/iex` is real time on one venue. `/v2/delayed_sip` trails by 15 minutes, including [overnight NMS, excluding ATS][nms]. `/v1beta1/overnight` is derived from BOATS. Quote timing and indicative status are unverified on this socket. The real-time indicative description covers REST latest quotes only. Its trades are delayed by 15 minutes and adjusted to the spread. Keep `/v2/sip` and `/v1beta1/boats` outside the Basic session. | [Stocks](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data), [derived feed](https://docs.alpaca.markets/us/docs/historical-stock-data-1), [plan][plans] |
 | Options | `/v1beta1/indicative` uses MessagePack, modified quotes and delayed trades. No wildcard quotes. `/v1beta1/opra` is outside the Basic session. | [Options](https://docs.alpaca.markets/us/docs/real-time-option-data), [feed definitions][schema] |
 | Crypto | Live market streams, with prior acknowledgements on `/v1beta3/crypto/{loc}` for `us`, `us-1` and `eu-1`. | [Crypto](https://docs.alpaca.markets/us/docs/real-time-crypto-pricing-data) |
 | News | Real-time articles on `/v1beta1/news`. Prior acknowledgement only. | [News](https://docs.alpaca.markets/us/docs/streaming-real-time-news) |
