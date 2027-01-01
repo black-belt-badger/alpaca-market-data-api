@@ -92,10 +92,10 @@ data StockQuote
       { stockQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
       , stockQuoteBidExchange :: Text -- ^ Venue quoting the bid.
       , stockQuoteBidPrice :: Scientific -- ^ Quoted buying price.
-      , stockQuoteBidSize :: Word32 -- ^ Quantity available at the bid in feed units.
+      , stockQuoteBidSize :: Word32 -- ^ Bid size in shares, or round lots before 3 November 2025.
       , stockQuoteAskExchange :: Text -- ^ Venue quoting the ask.
       , stockQuoteAskPrice :: Scientific -- ^ Quoted selling price.
-      , stockQuoteAskSize :: Word32 -- ^ Quantity available at the ask in feed units.
+      , stockQuoteAskSize :: Word32 -- ^ Ask size in shares, or round lots before 3 November 2025.
       , stockQuoteConditions :: [Text] -- ^ Condition codes supplied with the observation.
       , stockQuoteTape :: Text -- ^ Reporting tape code.
       }

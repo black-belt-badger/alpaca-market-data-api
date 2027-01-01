@@ -59,6 +59,8 @@ data Delivery
 -- | Only 'DataEvent' with 'Matched' represents known, subscribed data.
 -- Acknowledgement establishes the active set, which can still differ from
 -- intent if the caller changed it while a command was in flight.
+-- For a valid session and connection age, the following rules apply only
+-- to a decoded batch containing a single provider error and nothing else.
 -- During a pending update, codes 400, 405, 410, 413 and 414 produce
 -- 'UpdateRejected'. The confirmed subscriptions remain active on this
 -- connection. Call 'setSubscriptions' to resolve the refusal before

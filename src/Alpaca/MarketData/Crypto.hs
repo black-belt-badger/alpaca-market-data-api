@@ -201,9 +201,9 @@ data CryptoQuote
     CryptoQuote
       { cryptoQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
       , cryptoBidPrice :: Scientific -- ^ Quoted buying price.
-      , cryptoBidSize :: Scientific -- ^ Quantity available at the bid in feed units.
+      , cryptoBidSize :: Scientific -- ^ Quantity available at the bid in the base asset.
       , cryptoAskPrice :: Scientific -- ^ Quoted selling price.
-      , cryptoAskSize :: Scientific -- ^ Quantity available at the ask in feed units.
+      , cryptoAskSize :: Scientific -- ^ Quantity available at the ask in the base asset.
       }
   deriving (Eq, Show)
 instance FromJSON CryptoQuote where

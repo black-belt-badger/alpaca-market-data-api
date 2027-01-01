@@ -454,11 +454,11 @@ instance FromJSON Event where
       <*> articleTime "updated_at" o <*> o .:! "series_symbol"
       <*> o .:! "subtitle" <*> o .:! "contracts"
 
--- | Contract pricing and settlement structure.
+-- | Provider contract type label. Consult the contract terms for settlement.
 data ContractType
-  = Binary -- ^ Two possible outcomes.
-  | Scalar -- ^ A result on a numeric scale.
-  | Multivariate -- ^ A result involving multiple variables.
+  = Binary -- ^ Wire label @binary@.
+  | Scalar -- ^ Wire label @scalar@.
+  | Multivariate -- ^ Wire label @multivariate@.
   deriving (Eq, Show)
 instance FromJSON ContractType where
   parseJSON = withText "ContractType" $ \x -> case x of
