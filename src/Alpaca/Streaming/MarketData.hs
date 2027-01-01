@@ -71,13 +71,15 @@ basicProductionFeeds =
   , OptionIndicative, StreamNews, StreamKalshi
   ]
 
--- | Accepted wire formats for this feed. A frame holds a batch of messages.
+-- | Wire formats offered by the feed. A frame holds a batch of messages.
+-- The Basic session in "Alpaca.Streaming.WebSocket" selects JSON when
+-- available and decodes binary frames only for options.
 data StreamEncoding
   = JsonOrMsgPack -- ^ JSON text or binary MessagePack.
   | MsgPackOnly -- ^ Binary MessagePack required.
   deriving (Eq, Show)
 
--- | Options require binary MessagePack. Other feeds allow JSON or MessagePack.
+-- | Describe the provider formats. Use the Basic session’s @contentType@ for its choice.
 streamEncoding :: StreamFeed -> StreamEncoding
 streamEncoding OptionOpra = MsgPackOnly
 streamEncoding OptionIndicative = MsgPackOnly
@@ -168,8 +170,9 @@ allowedChannels feed = case feed of
     crypto = [Trades, Quotes, Bars, UpdatedBars, DailyBars, Orderbooks]
 
 -- | Construct one plan-independent command. It describes a map, even
--- when the wire format requires MessagePack. Account limits depend on
--- the whole desired set and are checked by the Basic session.
+-- when the wire format requires MessagePack. The Basic session applies
+-- fixed local rules to the full desired set, including the stock symbol
+-- and option quote limits. It cannot inspect account quotas or entitlements.
 subscriptionMessage
   :: StreamFeed -> SubscriptionAction -> [(StreamChannel, [Text])]
   -> Either Text Value

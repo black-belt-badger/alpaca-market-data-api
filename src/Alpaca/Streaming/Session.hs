@@ -76,12 +76,12 @@ encodeAuthentication (Authentication key secret) =
 authenticationDeadline :: NominalDiffTime
 authenticationDeadline = 10
 
--- | Progress through the welcome and authentication messages for one connection.
+-- | Handshake progress and terminal failure state for one connection.
 data SessionPhase
   = AwaitingWelcome -- ^ Wait for the connected message.
   | AwaitingAuthentication -- ^ Welcome received, awaiting authentication success.
   | SessionReady -- ^ Authentication succeeded.
-  | SessionRejected ProtocolProblem -- ^ Handshake rejected with a classified error.
+  | SessionRejected ProtocolProblem -- ^ Terminal rejection during setup or an established session.
   deriving (Eq, Show)
 
 -- | Classification of a WebSocket error code. These numbers belong to the stream

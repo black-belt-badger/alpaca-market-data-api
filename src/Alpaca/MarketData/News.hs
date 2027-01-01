@@ -138,21 +138,22 @@ nonempty o key = do
 -- may also be null. IDs are checked as signed 64-bit values. The two
 -- timestamps retain the first twelve fractional digits (picoseconds).
 data NewsArticle
-  = -- | Story metadata with optional text and media.
+  = -- | Story with required content and image fields, either of which can be empty.
     NewsArticle
       { articleId :: Integer -- ^ Identifier assigned by the provider.
       , articleHeadline :: Text -- ^ Published headline.
       , articleAuthor :: Text -- ^ Byline as supplied.
       , articleCreatedAt :: UTCTime -- ^ Creation time in UTC.
       , articleUpdatedAt :: UTCTime -- ^ Last revision time in UTC.
-      , articleSummary :: Text -- ^ Article summary when available.
-      , articleContent :: Maybe Text -- ^ Article body when available.
+      , articleSummary :: Text -- ^ Required summary text.
+      , articleContent :: Maybe Text -- ^ The decoder requires text and returns @Just@ even for empty content.
       , articleImages :: [NewsImage] -- ^ Image variants accompanying the story.
       , articleSymbols :: [Text] -- ^ Symbols associated with this article.
       , articleSource :: Text -- ^ Publishing source.
       , articleUrl :: Maybe Text -- ^ Link supplied by the provider.
       }
   deriving (Eq, Show)
+-- | Require content and images. Only the URL may be absent or null.
 instance FromJSON NewsArticle where
   parseJSON = withObject "NewsArticle" $ \o -> do
     identifier <- o .: "id" :: Parser Int64
