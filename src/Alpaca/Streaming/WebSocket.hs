@@ -152,6 +152,8 @@ converged _ = False
 --       (updated, events) <- receiveFrame 1 frame session
 --       if events == [expected] then proceed updated else Right (updated, events)
 -- @
+-- A lone wildcard on Kalshi can pass local validation. The provider
+-- rejects it with code 405. Choose explicit contract symbols.
 newSession :: StreamFeed -> [(StreamChannel, [Text])] -> Either Text BasicSession
 newSession feed channels = do
   unless (feed == StreamTest || feed `elem` basicProductionFeeds) $
@@ -233,6 +235,9 @@ disconnect (Session _ _ state held) =
 -- over an expired authentication deadline. Otherwise, when authentication
 -- has timed out, report the terminal timeout before checking batch order,
 -- even for an unexpected control or an empty decoded batch.
+-- Success, subscription and error controls must each arrive alone.
+-- After the timeout check, mixing a control with data or another control
+-- fails the whole batch. No partial data events are returned.
 receiveFrame :: NominalDiffTime -> Frame -> BasicSession
              -> Either Text (BasicSession, [SessionEvent])
 receiveFrame elapsed frame session@(Session phase pending state held)

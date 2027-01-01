@@ -180,6 +180,8 @@ allowedChannels feed = case feed of
 -- The Basic session separately applies
 -- fixed local rules to the full desired set (30 distinct explicit stock
 -- symbols, 200 indicative option quotes, only @FAKEPACA@ on the test feed). It cannot inspect account quotas or entitlements.
+-- A lone wildcard on Kalshi can pass local validation. The provider
+-- rejects it with code 405. Choose explicit contract symbols.
 subscriptionMessage
   :: StreamFeed -> SubscriptionAction -> [(StreamChannel, [Text])]
   -> Either Text Value

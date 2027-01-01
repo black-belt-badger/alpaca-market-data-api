@@ -47,7 +47,7 @@ data ActionFilters
       , actionRegion :: Maybe Region -- ^ Geographic filter. Omission selects US actions.
       , actionStart :: Maybe Day -- ^ First included processing day. Defaults to today.
       , actionEnd :: Maybe Day -- ^ Last included processing day. Defaults to today.
-      , actionQuality :: Maybe DataQuality -- ^ Include early records or request processed records only.
+      , actionQuality :: Maybe DataQuality -- ^ Completeness filter. Even 'Complete' can include unprocessed records.
       }
   deriving (Eq, Show)
 
@@ -77,6 +77,9 @@ defaultActionQuery :: ActionQuery
 defaultActionQuery = ActionQuery (ByFilters defaultActionFilters) Nothing Nothing Nothing
 
 -- | Describe @GET /v1/corporate-actions@ with unescaped query values.
+-- Reject a limit outside 1–1,000 or an empty cursor. For filters, also
+-- reject reversed dates, years outside 0000–9999 and empty symbols or
+-- CUSIPs or those containing commas, whitespace or control characters.
 corporateActions :: ActionQuery -> Either Text (Endpoint () ActionPage)
 corporateActions q = do
   selection <- case actionSelection q of

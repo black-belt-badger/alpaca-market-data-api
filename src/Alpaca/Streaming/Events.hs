@@ -69,6 +69,7 @@ data MarketPayload
   deriving (Eq, Show)
 
 -- | Reported stock execution, including the reporting exchange and tape.
+-- The exchange, conditions and tape can be omitted. Explicit null fails.
 data StockTrade
   = -- | Report a stock execution with venue and trade identifiers.
     StockTrade
@@ -90,6 +91,7 @@ instance FromJSON StockTrade where
       <*> timestamp o <*> o .:! "z"
 
 -- | Execution for a currency pair. Sizes may be fractional.
+-- The taker side may be missing. Explicit null fails.
 data CryptoTrade
   = -- | One execution with its taker side.
     CryptoTrade
@@ -110,6 +112,7 @@ instance FromJSON CryptoTrade where
 -- | Stock bid and ask. Each venue can be absent. The stock stream
 -- reference describes sizes in round lots. Preserve the integers as sent.
 -- Do not apply a REST history conversion to this stream.
+-- Omit unavailable venues, conditions and tape. Explicit null fails.
 data StockQuote
   = -- | Represent both sides of the stock quote.
     StockQuote
@@ -153,7 +156,7 @@ instance FromJSON CryptoQuote where
 -- | Distinguish the original minute, a later revision and the daily aggregation.
 data BarKind
   = MinuteBar -- ^ Initial one-minute aggregation.
-  | DailyBar -- ^ Aggregation for the trading day.
+  | DailyBar -- ^ Running aggregation for the trading day.
   | UpdatedBar -- ^ Revision of a previous minute.
   deriving (Eq, Show)
 
@@ -161,8 +164,9 @@ data BarKind
 -- Typed stock bar decoding additionally rejects fractional volume for
 -- minute, daily and updated bars. Negative trade counts and negative
 -- volume-weighted prices fail when supplied.
--- A zero-trade crypto bar can use quote midpoints. Its OHLC values
--- are insufficient evidence of an execution.
+-- Crypto minute and running daily bars can combine trades and quote
+-- midpoints, even with positive volume. A high or low need not be an
+-- execution price. A bar may have no trades.
 -- Prices and volume must be nonnegative. Omit an unavailable count or
 -- VWAP. Explicit null for either fails.
 data MarketBar

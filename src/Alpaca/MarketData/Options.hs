@@ -154,6 +154,11 @@ defaultChainFilters = ChainFilters Nothing Nothing Nothing Nothing Nothing Nothi
 
 -- | A single underlying is one unescaped path segment. Root symbol is an
 -- independent query filter. Each response map key identifies a contract.
+-- Return 'Left' for empty underlying or root symbols, whitespace, commas
+-- or controls in either, or @.@ or @..@ as the underlying. Strike and
+-- expiration ranges must be ordered. An exact expiration must satisfy both
+-- bounds. Dates require four-digit years. 'SnapshotQuery' limits and
+-- cursor checks also apply.
 optionChain :: Text -> SnapshotQuery -> ChainFilters -> Either Text (Endpoint () OptionSnapshots)
 optionChain underlying q filters = do
   _ <- symbolsValue Nothing [underlying]

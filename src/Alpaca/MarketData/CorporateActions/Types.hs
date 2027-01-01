@@ -150,6 +150,7 @@ data GainRates a
   deriving (Eq, Show)
 
 -- | Optional subtype for cash dividends.
+-- An unfamiliar wire label fails decoding of the containing row.
 data DividendType
   = Interest -- ^ The distribution represents interest.
   | ReturnOfCapital -- ^ The distribution returns capital.
@@ -161,6 +162,7 @@ instance FromJSON DividendType where
     _ -> fail "unknown dividend subtype"
 
 -- | Drawing in which the partial call was allocated.
+-- An unfamiliar wire label fails decoding of the containing row.
 data LotteryType
   = Original -- ^ Initial drawing.
   | Supplemental -- ^ Additional drawing.

@@ -24,6 +24,9 @@ import Alpaca.Streaming.MarketData
 
 -- | Optional text is Nothing for absent/null and Just "" when explicitly empty.
 -- Symbol lists are optional because a story need not reference a ticker.
+-- Missing or null symbols decode as an empty list. Invalid symbols
+-- (empty, wildcard, or containing commas, whitespace or controls) fail.
+-- A missing or null summary, author, content or URL becomes 'Nothing'.
 data StreamingNews
   = -- | One published story or revision.
     StreamingNews

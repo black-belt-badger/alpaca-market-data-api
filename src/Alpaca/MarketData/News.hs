@@ -36,6 +36,8 @@ data NewsContent
 -- | Search by update time and optional symbols. Omit symbols with @[]@.
 -- The limit is 1–50, default 10. Pass 'nextNewsToken' to 'nextHistoryPage'
 -- and reuse the same content switches to resume.
+-- Reject invalid or reversed bounds, an empty cursor, limits outside
+-- 1–50, and empty names or symbols containing whitespace, commas or controls.
 newsArticlesWith :: HistoryQuery -> NewsContent -> Either Text (Endpoint () NewsPage)
 newsArticlesWith q content = do
   when (maybe False (\n -> n < 1 || n > 50) (historyLimit q)) $

@@ -41,6 +41,7 @@ import Alpaca.Models (PageToken (..))
 
 -- | The supported venue. Pricing requires one exchange, discovery allows
 -- a list or no restriction.
+-- An unfamiliar wire label fails decoding of the containing row.
 data Exchange
   = Kalshi -- ^ Select the Kalshi prediction market.
   deriving (Eq, Show)
@@ -207,6 +208,7 @@ price o k = do
     _ -> fail "expected an outcome price between 0 and 1"
 
 -- | Outcome that took liquidity.
+-- An unfamiliar wire label fails decoding of the containing row.
 data TakerSide
   = Yes -- ^ The taker selected YES.
   | No -- ^ The taker selected NO.
@@ -277,6 +279,9 @@ instance FromJSON EventSnapshot where
 
 -- | Shared catalog filters plus the selectors supported by one operation.
 -- Empty lists omit a filter. Limits are 1–5,000 (default 100).
+-- Categories and series tags allow interior spaces. Blank labels, commas
+-- and controls fail. Symbols also reject interior whitespace and empty
+-- strings. Empty lists omit filters. An empty page cursor fails.
 data CatalogQuery filters
   = -- | Page through the catalog with resource-specific filters.
     CatalogQuery
@@ -290,6 +295,7 @@ data CatalogQuery filters
   deriving (Eq, Show)
 
 -- | Lifecycle states for contract selection and decoding.
+-- An unfamiliar wire label fails decoding of the containing row.
 data ContractStatus
   = Inactive -- ^ Trading is inactive.
   | Active -- ^ The contract is active.
@@ -470,6 +476,7 @@ instance FromJSON Event where
       <*> o .:! "subtitle" <*> o .:! "contracts"
 
 -- | Provider contract type label. Consult the contract terms for settlement.
+-- An unfamiliar wire label fails decoding of the containing row.
 data ContractType
   = Binary -- ^ Wire label @binary@.
   | Scalar -- ^ Wire label @scalar@.
@@ -495,7 +502,7 @@ data Contract
       , contractTitle :: Text -- ^ Display title supplied by the provider.
       , contractCategories :: [Text] -- ^ Categories associated with this entry.
       , contractTags :: [Text] -- ^ Provider classification tags.
-      , canCloseEarly :: Bool -- ^ Whether settlement may occur before the scheduled window.
+      , canCloseEarly :: Bool -- ^ Provider's @can_close_early@ flag. The US schema describes early settlement. Use separate time fields for actual outcomes.
       , contractCurrency :: Text -- ^ Currency code accompanying the amounts.
       , contractUpdatedAt :: UTCTime -- ^ Last revision time in UTC. RFC 3339, fraction truncated after twelve digits.
       , contractSubtitle :: Maybe Text -- ^ Additional title text when supplied.
