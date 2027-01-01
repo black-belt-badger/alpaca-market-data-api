@@ -336,8 +336,11 @@ instance FromJSON StockImbalance where
 -- | A contract trade always quotes the YES price, even for a NO taker.
 -- Unlike REST, the stream decoder requires a numeric YES price
 -- strictly between zero and one and a positive size in contracts.
--- Stream messages omit the currency. Look up the symbol in the contract
+-- Stream messages omit the currency. Match exchange and symbol in the contract
 -- catalog and use its @currency@ field to interpret prices.
+-- Kalshi stream symbols use uppercase letters, digits, dashes and
+-- periods. Local checks do not enforce this full provider grammar.
+-- For example, lowercase can pass locally and receive stream code 400.
 data KalshiTrade
   = -- | Contract execution priced in YES terms.
     KalshiTrade
@@ -380,7 +383,7 @@ outcome o priceKey sizeKey = do
 -- For binary contracts the provider describes each populated ask as
 -- one minus the opposite bid with the same size. This decoder checks
 -- no cross-side equations. Keep missing levels distinct from real quotes.
--- Find the denomination by contract symbol in the catalog currency field.
+-- Match exchange and symbol to find the catalog currency.
 data KalshiQuote
   = -- | Separate bids and asks for YES and NO.
     KalshiQuote
@@ -452,6 +455,10 @@ data Orderbook = Orderbook
 -- After a disconnect or @PossibleGap@ discard the old book and wait
 -- for an explicit reset. A same-symbol delta can otherwise be applied to
 -- stale levels. The session does not track the book or check freshness.
+-- Also clear the book when the subscription is removed. A reset that
+-- arrives before acknowledgement can be classified as unsolicited. If
+-- discarded, subsequent matched deltas cannot rebuild the book. Wait for
+-- another reset or explicitly resubscribe. Never reuse pre-removal levels.
 applyOrderbook :: Maybe Orderbook -> CryptoOrderbook -> Either Text Orderbook
 applyOrderbook previous update = do
   let symbol = orderbookSymbol update

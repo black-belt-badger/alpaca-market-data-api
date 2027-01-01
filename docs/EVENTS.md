@@ -132,7 +132,12 @@ are `capital_gains_distribution`, `cash_dividend`, `cash_merger`,
    For ID replay it sets the reconnect header. `processEvent` skips
    emissions up to and including the saved checkpoint in the same
    ordered stream. Two updates to one action therefore both survive.
-   Start a new checkpoint when switching selections.
+   Start a new checkpoint when switching selections. Before the first
+   successful checkpoint, retain the original selection across a dropped
+   connection, malformed record or callback failure. Switching to
+   `liveActions` can skip history. Once a checkpoint exists, resuming
+   unbounded `Since` replaces its time query with the inclusive
+   `Last-Event-Id` header. A clean EOF alone cannot prove completion.
 
 ## Offline evidence and scope
 

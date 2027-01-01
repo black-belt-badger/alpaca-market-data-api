@@ -148,6 +148,9 @@ openActionStream status contentType = do
 -- that terminal event again. A later checkpoint makes the request builder
 -- return 'Left'. Track completion separately. A clean 'finishSSE' result
 -- only confirms framing, even on an empty connection.
+-- Unbounded 'Since' switches to header-only ID replay and drops the
+-- original time bound. Without a successful checkpoint keep the original
+-- selection on failure. Falling back to 'liveActions' can skip history.
 resumeSubscription :: EventId -> Subscription -> Subscription
 resumeSubscription checkpoint sub = case streamReplay sub of
   Since _ (Just _) -> sub
@@ -203,6 +206,8 @@ instance FromJSON ActionEvent where
 -- | Decode one framed JSON object or an ordered array as in the specification.
 -- A malformed element fails the whole record. Never use an SSE @id:@ line
 -- in place of the JSON @event_id@.
+-- Only 'sseData' is decoded. The SSE event name and ID are ignored.
+-- An empty array is valid and produces no emissions.
 decodeActionRecord :: SSERecord -> Either Text [ActionEvent]
 decodeActionRecord record = first Text.pack $ do
   value <- decodeUniqueJson (UTF8.encodeUtf8 (sseData record))

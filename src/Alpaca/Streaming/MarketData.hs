@@ -183,6 +183,9 @@ allowedChannels feed = case feed of
 -- A lone wildcard on Kalshi can pass local validation. The provider
 -- rejects it with code 405 when the subscription has a symbol limit.
 -- Choose explicit contract symbols.
+-- Kalshi stream symbols use uppercase letters, digits, dashes and
+-- periods. Local checks do not enforce this full provider grammar.
+-- For example, lowercase can pass locally and receive stream code 400.
 subscriptionMessage
   :: StreamFeed -> SubscriptionAction -> [(StreamChannel, [Text])]
   -> Either Text Value

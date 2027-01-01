@@ -31,6 +31,9 @@ import Alpaca.Streaming.MarketData
 -- Missing or null symbols decode as an empty list. Invalid symbols
 -- (empty, wildcard, or containing commas, whitespace or controls) fail.
 -- A missing or null summary, author, content or URL becomes 'Nothing'.
+-- Unlike REST, this stream accepts arbitrary URL text, empty headlines
+-- or sources and integer IDs beyond signed 64-bit range. Apply required
+-- application checks before combining articles from the two transports.
 data StreamingNews
   = -- | One published story or revision.
     StreamingNews

@@ -68,6 +68,9 @@ endpoint suffix = get (["v1","event_contracts"] ++ suffix)
 -- These request builders reject years outside 0000–9999 and invalid
 -- UTC times of day. A leap second is allowed only at the end of a UTC
 -- month. Its placement is checked without consulting a leap-second list.
+-- Kalshi stream symbols use uppercase letters, digits, dashes and
+-- periods. Local checks do not enforce this full provider grammar.
+-- For example, lowercase can pass locally and receive stream code 400.
 data EventHistory
   = -- | Select pricing history by exchange and contract.
     EventHistory
@@ -251,7 +254,7 @@ instance FromJSON EventTrade where
 -- For binary contracts the provider describes each populated ask as
 -- one minus the opposite bid with the same size. This decoder checks
 -- no cross-side equations. Keep missing levels distinct from real quotes.
--- Find the denomination by contract symbol in the catalog currency field.
+-- Match exchange and symbol to find the catalog currency.
 data EventQuote
   = -- | Quote both outcomes separately.
     EventQuote

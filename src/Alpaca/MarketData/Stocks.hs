@@ -132,6 +132,8 @@ nextStockPage (Just token) query | not (Text.null (unPageToken token)) =
 nextStockPage _ _ = Nothing
 
 -- | Optional feed and three-letter price currency for latest values and snapshots.
+-- The schema defaults to SIP for unlimited subscriptions and IEX
+-- otherwise. Set the feed explicitly to avoid account-dependent results.
 data LatestOptions
   = -- | Select the feed and currency for current observations.
     LatestOptions

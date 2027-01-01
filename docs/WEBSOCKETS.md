@@ -114,7 +114,11 @@ order, the Basic budgets or the negotiated transport.
   can reflect quote midpoints. Pass `Nothing` to `applyOrderbook` at
   startup and after a gap, waiting for `r=true`. Keep a separate book
   per feed and symbol. Each level replaces its size, zero deletes and a
-  reset replaces both sides.
+  reset replaces both sides. A reset before the first acknowledgement
+  can be unsolicited. If discarded, a later matched delta cannot initialize
+  the book. Wait for a new reset or make an explicit resubscription
+  decision. Discard old levels on acknowledged removal too. A re-added
+  symbol needs a fresh reset, even on the same connection.
 - [Options](https://docs.alpaca.markets/us/docs/real-time-option-data)
   use `trades/t` and `quotes/q`. Send `Content-Type: application/msgpack`.
   Both directions, including authentication and controls, are binary.

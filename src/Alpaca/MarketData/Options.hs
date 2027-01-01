@@ -66,6 +66,10 @@ optionTrades q = history "trades" (fromMarketQuery q) Nothing
 
 -- | The free 'Indicative' feed has modified quotes and delayed trades.
 -- 'Opra' requires entitlement. Omitting the feed leaves selection to Alpaca.
+-- For latest and snapshot requests the documented default is OPRA for
+-- a subscribed broker partner using partner credentials or an account with
+-- a real-time subscription and signed OPRA agreement. Otherwise it is
+-- indicative. Specify the feed to avoid relying on account defaults.
 data OptionFeed
   = Indicative -- ^ Indicative options data available on Basic.
   | Opra -- ^ Official options feed requiring entitlement.

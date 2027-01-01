@@ -77,6 +77,8 @@ instance FromJSON TradeUpdate where
 -- | A print with ordered condition flags. The @f@ and @u@ fields may be
 -- omitted. Explicit null fails for either.
 -- REST permits negative prices. The stream rejects them.
+-- An omitted @u@ means the provider considers this print valid.
+-- An unfamiliar supplied label is retained as 'UnknownUpdate'.
 data StockTrade
   = -- | Report a stock execution with venue and trade identifiers.
     StockTrade
