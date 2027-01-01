@@ -169,21 +169,29 @@ and connection limits, partner restrictions and agreements apply per feed.
 
 | Priority feed | Proposed HTTP and WebSocket sample | Comparison |
 | --- | --- | --- |
-| SIP | AAPL latest quote, recent minute bars and `/v2/sip` quotes | IEX is one venue. Delayed SIP trails by 15 minutes. |
-| OPRA | One approved AAPL option contract, latest quote and `/v1beta1/opra` MessagePack quotes | Indicative quotes are modified and trades delayed. |
-| BOATS | AAPL latest quote, recent bars and `/v1beta1/boats` quotes | Older BOATS history and the derived overnight stream do not establish direct real-time access. |
+| SIP | AAPL, HTTP latest quote and minute bars with `feed=sip`, `/v2/sip` quotes | IEX is one venue. Delayed SIP trails by 15 minutes. |
+| OPRA | One approved AAPL option contract, HTTP latest quote with `feed=opra`, `/v1beta1/opra` MessagePack quotes | Indicative quotes are modified and trades delayed. |
+| BOATS | AAPL, HTTP latest quote and minute bars with `feed=boats`, `/v1beta1/boats` quotes | Older BOATS history and the derived overnight stream do not establish direct real-time access. |
+
+For each stock bar sample, use the provider-confirmed active session and
+explicit UTC bounds from five minutes ago through one minute ago. Require
+a matching completed bar inside that window. Please confirm the expected
+timestamp freshness for each latest and streaming sample. A status code,
+empty or stale result, silence or acknowledgement alone cannot verify
+delivery. Record these as inconclusive unless a denial is explicit.
+Never substitute a default feed.
 
 Are the following separate arrangements? We would only use samples and
 operations you confirm are available for this purpose.
 
 | Product | One proposed check per operation |
 | --- | --- |
-| Bruce ATS | AAPL history and latest quote via HTTP. Is any test socket available? |
-| International | London `BT.A:XLON`, v3 HTTP and `/v3/stocks/xlon`. Which delays apply to `delayed_xlon` versus `xlon`? |
+| Bruce ATS | AAPL minute bars and latest quote via HTTP with `feed=bruce`. Is any test socket available? |
+| International | London `BT.A:XLON`, GET `/v3/stocks/xlon/latest/quotes` and the quotes channel on `/v3/stocks/xlon`. Can we compare with the separately subscribed 15-minute delayed REST path `/v3/stocks/delayed_xlon/latest/quotes`? |
 | Index | SPX values and bars via HTTP, then `/v1beta1/indices` values. Is a per-index sandbox subscription available? |
 | Fixed income | Latest price and quote via HTTP for one provider-selected US Treasury ISIN. Is each Broker-only? |
 | Logos | AAPL PNG via HTTP with `placeholder=false`. What image-use restrictions apply? |
-| OTC | History and latest quote for one approved OTC symbol. Is this restricted to subscribed broker partners? |
+| OTC | Minute bars and latest quote via HTTP with `feed=otc` for one approved OTC symbol. Is this restricted to subscribed broker partners? |
 
 Across all feeds, we propose at most 40 data GETs, at most four per minute,
 and at most six WebSocket connections, one at a time, one symbol each,
@@ -192,7 +200,10 @@ No automatic retries, trading or account changes. We would stop on denial,
 unexpected limits or expiry. Stricter provider limits take precedence.
 
 We propose processing responses in memory only, without raw logs or stored
-images, and discarding them immediately after each assertion. May we keep
+images, and discarding them immediately after each assertion. On completion,
+denial, interruption, unexpected limits or expiry, close sockets and discard
+all remaining samples, even if an assertion did not finish. Please confirm
+how to terminate access early. May we keep
 only a dated pass, denial or inconclusive result per operation and feed?
 Please specify any retention and deletion requirements. Separately, may we
 publish invented examples, synthetic fixtures and derived documentation?
@@ -203,11 +214,11 @@ use? Please confirm automatic expiry, removal steps and any renewal process.
 ### Maintainer follow-up
 
 Only after a decision approving the final text, use [official support](https://alpaca.markets/support)
-or the partnership channel Alpaca designates. Record the date, product,
-decision, approved operations, usage and storage terms, UTC expiry and removal
+or the partnership channel Alpaca designates. Keep credentials outside GitHub.
+Record the date and decision for each feed and operation, usage and storage terms, UTC expiry and removal
 or renewal instructions without identifying the account. Keep each unanswered
 or declined row unverified. A grant requires a separate opt-in test plan.
-At expiry stop all checks, close connections, remove temporary access and
+On any exit stop all checks, close connections, remove temporary access and
 verify deletion under the agreed terms. Do not renew automatically.
 
 [nms]: https://docs.alpaca.markets/us/docs/nms-exchanges-235-overnight-dec-6-2026-faq
