@@ -38,36 +38,60 @@ import Alpaca.Models (PageToken (..))
 -- | Historical feed selectors. Basic includes real-time 'Iex'. Use sufficiently
 -- old intervals for 'Sip' (at least 15 minutes) and 'Boats'. 'Otc' and 'Bruce'
 -- require separate access. Builders cannot determine account entitlements.
-data StockFeed = Sip | Iex | Otc | Boats | Bruce deriving (Eq, Show)
+data StockFeed
+  = Sip -- ^ Consolidated US equities feed. Current data requires entitlement.
+  | Iex -- ^ One exchange, available on Basic.
+  | Otc -- ^ OTC feed for eligible broker partners.
+  | Boats -- ^ Blue Ocean ATS feed. Current access requires entitlement.
+  | Bruce -- ^ Bruce ATS feed, subject to access.
+  deriving (Eq, Show)
 
 -- | 'Latest' selects a raw feed. Current SIP and BOATS require entitlement.
 -- 'DelayedSip' and the derived 'Overnight' are separate latest feed choices.
-data LatestFeed = Latest StockFeed | DelayedSip | Overnight deriving (Eq, Show)
+data LatestFeed
+  = Latest StockFeed -- ^ Request the selected underlying stock feed.
+  | DelayedSip -- ^ Consolidated data delayed by 15 minutes.
+  | Overnight -- ^ Derived overnight feed, distinct from direct BOATS.
+  deriving (Eq, Show)
 
 -- | Select price and volume adjustments for historical bars.
-data StockAdjustment = Raw | Split | Dividend | SpinOff | All
+data StockAdjustment
+  = Raw -- ^ Leave prices and volume unadjusted.
+  | Split -- ^ Adjust for splits.
+  | Dividend -- ^ Adjust for dividends.
+  | SpinOff -- ^ Distribution of a new security from an existing holding.
+  | All -- ^ Request all available adjustments.
   deriving (Eq, Show)
 
 -- | Inclusive date or UTC timestamp. Dates stay date-only on the wire.
 -- For local range validation a date compares as midnight UTC.
-data StockBound = OnDate Day | AtTime UTCTime deriving (Eq, Show)
+data StockBound
+  = OnDate Day -- ^ Supply a calendar date without a time component.
+  | AtTime UTCTime -- ^ Supply a UTC timestamp.
+  deriving (Eq, Show)
 
 -- | Resolve a renamed symbol at a particular date or send @asof=-@.
-data AsOf = AsOf Day | NoMapping deriving (Eq, Show)
+data AsOf
+  = AsOf Day -- ^ Resolve a symbol as of this date.
+  | NoMapping -- ^ Disable symbol mapping.
+  deriving (Eq, Show)
 
 -- | Filters common to history requests. The page size (1–10,000) applies
 -- across symbols. An omitted feed uses the server default. Set it explicitly
 -- for reproducible requests. Currency takes a three-letter ISO 4217 code.
-data StockHistory = StockHistory
-  { stockStart :: Maybe StockBound
-  , stockEnd :: Maybe StockBound
-  , stockLimit :: Maybe Int
-  , stockSort :: Maybe Sort
-  , stockPageToken :: Maybe PageToken
-  , stockAsOf :: Maybe AsOf
-  , stockFeed :: Maybe StockFeed
-  , stockCurrency :: Maybe Text
-  } deriving (Eq, Show)
+data StockHistory
+  = -- | Apply the same stock filters to each continuation request.
+    StockHistory
+      { stockStart :: Maybe StockBound -- ^ Lower bound of the requested time range.
+      , stockEnd :: Maybe StockBound -- ^ Upper bound of the requested time range.
+      , stockLimit :: Maybe Int -- ^ Page size across all symbols, from 1 to 10,000.
+      , stockSort :: Maybe Sort -- ^ Requested result ordering. Omission leaves the default to the service.
+      , stockPageToken :: Maybe PageToken -- ^ Cursor from the preceding stock response.
+      , stockAsOf :: Maybe AsOf -- ^ Symbol mapping date or explicit opt-out.
+      , stockFeed :: Maybe StockFeed -- ^ Historical feed. Omit to use the provider default.
+      , stockCurrency :: Maybe Text -- ^ Requested three-letter currency code.
+      }
+  deriving (Eq, Show)
 
 -- | Omit all optional history parameters.
 defaultStockHistory :: StockHistory
@@ -82,21 +106,31 @@ nextStockPage (Just token) query | not (Text.null (unPageToken token)) =
 nextStockPage _ _ = Nothing
 
 -- | Optional feed and three-letter price currency for latest values and snapshots.
-data LatestOptions = LatestOptions
-  { latestFeed :: Maybe LatestFeed
-  , latestCurrency :: Maybe Text
-  } deriving (Eq, Show)
+data LatestOptions
+  = -- | Select the feed and currency for current observations.
+    LatestOptions
+      { latestFeed :: Maybe LatestFeed -- ^ Source for the latest observations. Access depends on entitlement.
+      , latestCurrency :: Maybe Text -- ^ Requested three-letter currency code.
+      }
+  deriving (Eq, Show)
 
 -- | Use account-dependent feed selection and the default currency.
 defaultLatestOptions :: LatestOptions
 defaultLatestOptions = LatestOptions Nothing Nothing
 
 -- | Condition codes have different meanings for trades and quotes.
-data TickType = TradeTick | QuoteTick deriving (Eq, Show)
+data TickType
+  = TradeTick -- ^ Look up stock trade condition codes.
+  | QuoteTick -- ^ Look up stock quote condition codes.
+  deriving (Eq, Show)
 
 -- | Condition lookups accept only these three tapes. Response tape codes
 -- also include overnight and OTC, and are preserved as text.
-data Tape = TapeA | TapeB | TapeC deriving (Eq, Show)
+data Tape
+  = TapeA -- ^ Use tape A for the condition dictionary.
+  | TapeB -- ^ Use tape B for the condition dictionary.
+  | TapeC -- ^ Use tape C for the condition dictionary.
+  deriving (Eq, Show)
 
 -- | Invalid parameters are reported before a request can be sent.
 type StockRequest a = Either Text (Endpoint () a)

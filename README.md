@@ -79,6 +79,8 @@ This independent package covers the frozen US Basic operation inventory. See the
 
 ## Verify the package
 
+See the [Haskell conventions](AGENTS.md#haskell-conventions) before changing public contracts.
+
 Before proposing a change, read [Human decisions and agent reviews](AGENTS.md#human-decisions-and-agent-reviews)
 and the [Haskell working agreement v1](.agents/workflow-v1.md).
 

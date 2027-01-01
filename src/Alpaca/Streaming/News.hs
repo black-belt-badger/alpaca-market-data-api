@@ -24,18 +24,21 @@ import Alpaca.Streaming.MarketData
 
 -- | Optional text is Nothing for absent/null and Just "" when explicitly empty.
 -- Symbol lists are optional because a story need not reference a ticker.
-data StreamingNews = StreamingNews
-  { streamingNewsId :: Integer
-  , streamingNewsHeadline :: Text
-  , streamingNewsSummary :: Maybe Text
-  , streamingNewsAuthor :: Maybe Text
-  , streamingNewsCreatedAt :: UTCTime
-  , streamingNewsUpdatedAt :: UTCTime
-  , streamingNewsContent :: Maybe Text
-  , streamingNewsUrl :: Maybe Text
-  , streamingNewsSymbols :: [Text]
-  , streamingNewsSource :: Text
-  } deriving (Eq, Show)
+data StreamingNews
+  = -- | One published story or revision.
+    StreamingNews
+      { streamingNewsId :: Integer -- ^ Identifier assigned by the provider.
+      , streamingNewsHeadline :: Text -- ^ Published headline.
+      , streamingNewsSummary :: Maybe Text -- ^ Article summary when available.
+      , streamingNewsAuthor :: Maybe Text -- ^ Byline as supplied.
+      , streamingNewsCreatedAt :: UTCTime -- ^ Creation time in UTC.
+      , streamingNewsUpdatedAt :: UTCTime -- ^ Last revision time in UTC.
+      , streamingNewsContent :: Maybe Text -- ^ Article body when available.
+      , streamingNewsUrl :: Maybe Text -- ^ Link supplied by the provider.
+      , streamingNewsSymbols :: [Text] -- ^ Symbols associated with this update.
+      , streamingNewsSource :: Text -- ^ Publishing source.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON StreamingNews where
   parseJSON = withObject "StreamingNews" $ \o -> do
@@ -49,9 +52,9 @@ instance FromJSON StreamingNews where
 
 -- | Original parsed JSON is retained for unknown future article fields.
 data NewsStreamMessage
-  = NewsArticleEvent StreamingNews Value
-  | NewsControl StreamMessage
-  | UnknownNewsEvent Text Value
+  = NewsArticleEvent StreamingNews Value -- ^ Typed article and original parsed value.
+  | NewsControl StreamMessage -- ^ Session notice on the news connection.
+  | UnknownNewsEvent Text Value -- ^ Unrecognized news tag and parsed object.
   deriving (Eq, Show)
 
 -- | A JSON WebSocket frame is an array; malformed known articles reject the
@@ -59,6 +62,8 @@ data NewsStreamMessage
 decodeNewsFrame :: ByteString.ByteString -> Either String [NewsStreamMessage]
 decodeNewsFrame bytes = decodeJsonFrame bytes >>= decodeNewsMessages
 
+-- | Decode a batch in order. A non-object payload, inconsistent tag or malformed
+-- known article fails the batch. Unknown object tags retain their original value.
 decodeNewsMessages :: [StreamMessage] -> Either String [NewsStreamMessage]
 decodeNewsMessages = traverse decodeOne
   where

@@ -33,7 +33,13 @@ import Alpaca.Models (PageToken)
 
 -- | 'Us' selects Alpaca US, 'Us1' and 'Eu1' Kraken US and EU respectively.
 -- 'Us2' and 'Bs1' are schema values with unconfirmed service availability.
-data CryptoLocation = Us | Us1 | Us2 | Eu1 | Bs1 deriving (Eq, Show)
+data CryptoLocation
+  = Us -- ^ Select the @us@ location.
+  | Us1 -- ^ Select the @us-1@ location.
+  | Us2 -- ^ Select the @us-2@ location.
+  | Eu1 -- ^ Select the @eu-1@ location.
+  | Bs1 -- ^ Select the @bs-1@ location.
+  deriving (Eq, Show)
 
 locationText :: CryptoLocation -> Text
 locationText Us = "us"
@@ -101,10 +107,13 @@ cryptoSnapshots = latest ["snapshots"]
 
 -- | Grouped history. Feed 'cryptoPageToken' to 'nextHistoryPage' even
 -- when the map is empty. A null token is the only end marker.
-data CryptoPage a = CryptoPage
-  { cryptoRows :: Map Text [a]
-  , cryptoPageToken :: Maybe PageToken
-  } deriving (Eq, Show)
+data CryptoPage a
+  = -- | Historical observations grouped by currency pair.
+    CryptoPage
+      { cryptoRows :: Map Text [a] -- ^ Returned observations in provider order.
+      , cryptoPageToken :: Maybe PageToken -- ^ Opaque cursor for the next request with the same filters.
+      }
+  deriving (Eq, Show)
 
 parsePage :: FromJSON a => Key -> Value -> Parser (CryptoPage a)
 parsePage key = withObject "CryptoPage" $ \o -> CryptoPage <$> o .: key <*> cursor o
@@ -117,7 +126,12 @@ instance FromJSON (CryptoPage CryptoQuote) where
   parseJSON = parsePage "quotes"
 
 -- | At most one observation or snapshot per pair, under the route's named key.
-newtype CryptoLatest a = CryptoLatest { cryptoValues :: Map Text a } deriving (Eq, Show)
+newtype CryptoLatest a
+  = -- | Latest available values keyed by pair.
+    CryptoLatest
+      { cryptoValues :: Map Text a -- ^ Latest observations keyed by currency pair.
+      }
+  deriving (Eq, Show)
 
 parseLatest :: FromJSON a => Key -> Value -> Parser (CryptoLatest a)
 parseLatest key = withObject "CryptoLatest" $ \o -> CryptoLatest <$> o .: key
@@ -134,16 +148,19 @@ instance FromJSON (CryptoLatest CryptoSnapshot) where
   parseJSON = parseLatest "snapshots"
 
 -- | A midpoint-derived bar can have zero trades. Volume can be fractional.
-data CryptoBar = CryptoBar
-  { cryptoBarTime :: UTCTime
-  , cryptoBarOpen :: Scientific
-  , cryptoBarHigh :: Scientific
-  , cryptoBarLow :: Scientific
-  , cryptoBarClose :: Scientific
-  , cryptoBarVolume :: Scientific
-  , cryptoBarTradeCount :: Int64
-  , cryptoBarVwap :: Scientific
-  } deriving (Eq, Show)
+data CryptoBar
+  = -- | Aggregate observations for one pair and interval.
+    CryptoBar
+      { cryptoBarTime :: UTCTime -- ^ Start of this bar in UTC.
+      , cryptoBarOpen :: Scientific -- ^ First price in the interval.
+      , cryptoBarHigh :: Scientific -- ^ Highest price in the interval.
+      , cryptoBarLow :: Scientific -- ^ Lowest price in the interval.
+      , cryptoBarClose :: Scientific -- ^ Last price in the interval.
+      , cryptoBarVolume :: Scientific -- ^ Traded volume as reported for the instrument.
+      , cryptoBarTradeCount :: Int64 -- ^ Number of reported trades.
+      , cryptoBarVwap :: Scientific -- ^ Volume-weighted average price for the interval.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON CryptoBar where
   parseJSON = withObject "CryptoBar" $ \o ->
@@ -151,7 +168,11 @@ instance FromJSON CryptoBar where
               <*> o .: "c" <*> o .: "v" <*> o .: "n" <*> o .: "vw"
 
 -- | Buyer (@B@), seller (@S@) or explicitly unknown (@-@).
-data TakerSide = Buyer | Seller | UnknownSide deriving (Eq, Show)
+data TakerSide
+  = Buyer -- ^ The buyer took liquidity.
+  | Seller -- ^ The seller took liquidity.
+  | UnknownSide -- ^ The reported taker side is unknown.
+  deriving (Eq, Show)
 instance FromJSON TakerSide where
   parseJSON = withText "TakerSide" $ \side -> case side of
     "B" -> pure Buyer
@@ -160,52 +181,69 @@ instance FromJSON TakerSide where
     _ -> fail "invalid taker side"
 
 -- | A print with the provider's 64-bit identifier and taker side.
-data CryptoTrade = CryptoTrade
-  { cryptoTradeTime :: UTCTime
-  , cryptoTradeId :: Int64
-  , cryptoTradePrice :: Scientific
-  , cryptoTradeSize :: Scientific
-  , cryptoTradeSide :: TakerSide
-  } deriving (Eq, Show)
+data CryptoTrade
+  = -- | One execution with its taker side.
+    CryptoTrade
+      { cryptoTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , cryptoTradeId :: Int64 -- ^ Execution identifier assigned by the provider or venue.
+      , cryptoTradePrice :: Scientific -- ^ Execution price.
+      , cryptoTradeSize :: Scientific -- ^ Quantity executed in the trade.
+      , cryptoTradeSide :: TakerSide -- ^ Side taking liquidity in this execution.
+      }
+  deriving (Eq, Show)
 instance FromJSON CryptoTrade where
   parseJSON = withObject "CryptoTrade" $ \o ->
     CryptoTrade <$> timestamp o <*> o .: "i" <*> o .: "p" <*> o .: "s" <*> o .: "tks"
 
 -- | Bid and ask sizes are expressed in the base asset.
-data CryptoQuote = CryptoQuote
-  { cryptoQuoteTime :: UTCTime
-  , cryptoBidPrice :: Scientific
-  , cryptoBidSize :: Scientific
-  , cryptoAskPrice :: Scientific
-  , cryptoAskSize :: Scientific
-  } deriving (Eq, Show)
+data CryptoQuote
+  = -- | Bid and ask for a pair at the observation time.
+    CryptoQuote
+      { cryptoQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , cryptoBidPrice :: Scientific -- ^ Quoted buying price.
+      , cryptoBidSize :: Scientific -- ^ Quantity available at the bid in feed units.
+      , cryptoAskPrice :: Scientific -- ^ Quoted selling price.
+      , cryptoAskSize :: Scientific -- ^ Quantity available at the ask in feed units.
+      }
+  deriving (Eq, Show)
 instance FromJSON CryptoQuote where
   parseJSON = withObject "CryptoQuote" $ \o ->
     CryptoQuote <$> timestamp o <*> o .: "bp" <*> o .: "bs" <*> o .: "ap" <*> o .: "as"
 
 -- | Price and size at one book level.
-data BookLevel = BookLevel { levelPrice :: Scientific, levelSize :: Scientific }
+data BookLevel
+  = -- | Price and quantity at one level.
+    BookLevel
+      { levelPrice :: Scientific -- ^ Price of this level in the quote currency.
+      , levelSize :: Scientific -- ^ Quantity available at this price.
+      }
   deriving (Eq, Show)
 instance FromJSON BookLevel where
   parseJSON = withObject "BookLevel" $ \o -> BookLevel <$> o .: "p" <*> o .: "s"
 
 -- | Both arrays are required. Preserve empty sides and the order of levels.
-data Orderbook = Orderbook
-  { bookTime :: UTCTime
-  , bookBids :: [BookLevel]
-  , bookAsks :: [BookLevel]
-  } deriving (Eq, Show)
+data Orderbook
+  = -- | Bid and ask levels for a single pair.
+    Orderbook
+      { bookTime :: UTCTime -- ^ UTC time of the book snapshot.
+      , bookBids :: [BookLevel] -- ^ Buy levels keyed or listed by price.
+      , bookAsks :: [BookLevel] -- ^ Sell levels keyed or listed by price.
+      }
+  deriving (Eq, Show)
 instance FromJSON Orderbook where
   parseJSON = withObject "Orderbook" $ \o -> Orderbook <$> timestamp o <*> o .: "b" <*> o .: "a"
 
 -- | Components may be absent. A present component must be a complete row.
-data CryptoSnapshot = CryptoSnapshot
-  { cryptoLatestTrade :: Maybe CryptoTrade
-  , cryptoLatestQuote :: Maybe CryptoQuote
-  , cryptoMinuteBar :: Maybe CryptoBar
-  , cryptoDailyBar :: Maybe CryptoBar
-  , cryptoPrevDailyBar :: Maybe CryptoBar
-  } deriving (Eq, Show)
+data CryptoSnapshot
+  = -- | Available trades, quotes and bars for one pair.
+    CryptoSnapshot
+      { cryptoLatestTrade :: Maybe CryptoTrade -- ^ Most recent available trade.
+      , cryptoLatestQuote :: Maybe CryptoQuote -- ^ Most recent available quote.
+      , cryptoMinuteBar :: Maybe CryptoBar -- ^ Most recent available one-minute bar.
+      , cryptoDailyBar :: Maybe CryptoBar -- ^ Available daily bar.
+      , cryptoPrevDailyBar :: Maybe CryptoBar -- ^ Previous trading day's bar.
+      }
+  deriving (Eq, Show)
 instance FromJSON CryptoSnapshot where
   parseJSON = withObject "CryptoSnapshot" $ \o ->
     CryptoSnapshot <$> o .:! "latestTrade" <*> o .:! "latestQuote" <*> o .:! "minuteBar"

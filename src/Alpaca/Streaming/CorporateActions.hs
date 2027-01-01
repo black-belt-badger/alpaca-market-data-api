@@ -63,19 +63,22 @@ milliseconds = Text.foldl' step 0 . Text.take 10 . eventIdText
 -- | Without a starting point only new events arrive. Each optional upper
 -- bound requires the matching kind of lower bound. Both ends are inclusive.
 data Replay
-  = Live
-  | Since UTCTime (Maybe UTCTime)
-  | SinceId EventId (Maybe EventId)
+  = Live -- ^ Listen for current changes.
+  | Since UTCTime (Maybe UTCTime) -- ^ Start at a UTC instant with an optional inclusive end.
+  | SinceId EventId (Maybe EventId) -- ^ Start at an emission ID with an optional inclusive end ID.
   deriving (Eq, Show)
 
 -- | Type and region filters apply throughout replay and live delivery.
 -- A reconnect header can start a replay by itself or override @since_id@.
-data Subscription = Subscription
-  { streamTypes :: [ActionType]
-  , streamRegion :: Maybe Region
-  , streamReplay :: Replay
-  , lastEventId :: Maybe EventId
-  } deriving (Eq, Show)
+data Subscription
+  = -- | Select action types, region and replay bounds.
+    Subscription
+      { streamTypes :: [ActionType] -- ^ Action kinds to include in the subscription.
+      , streamRegion :: Maybe Region -- ^ Geographic filter. Omission selects all regions for SSE.
+      , streamReplay :: Replay -- ^ Live delivery or inclusive time or event ID bounds.
+      , lastEventId :: Maybe EventId -- ^ Optional emission identifier to send as the resume header.
+      }
+  deriving (Eq, Show)
 
 -- | All types and regions, live only.
 liveActions :: Subscription
@@ -83,12 +86,15 @@ liveActions = Subscription [] Nothing Live Nothing
 
 -- | Bodyless HTTPS request with an absolute URL, raw query pairs and
 -- non-credential headers. The transport URL-encodes each query value once.
-data StreamRequest = StreamRequest
-  { streamMethod :: Method
-  , streamUrl :: Text
-  , streamQuery :: [(Text, Text)]
-  , streamHeaders :: [(Text, Text)]
-  } deriving (Eq, Show)
+data StreamRequest
+  = -- | Describe the authenticated GET before transport credentials are added.
+    StreamRequest
+      { streamMethod :: Method -- ^ HTTP verb for opening the event stream.
+      , streamUrl :: Text -- ^ Absolute event stream endpoint before query encoding.
+      , streamQuery :: [(Text, Text)] -- ^ Ordered query parameters for the selection.
+      , streamHeaders :: [(Text, Text)] -- ^ Request headers before transport authentication.
+      }
+  deriving (Eq, Show)
 
 -- | Describe the SSE GET. Supply the current UTC time to reject future
 -- upper bounds, including the millisecond timestamp encoded in @until_id@.
@@ -143,7 +149,11 @@ resumeSubscription checkpoint sub = case streamReplay sub of
   _ -> sub { lastEventId = Just checkpoint }
 
 -- | Operation on the underlying corporate action.
-data Mutation = Insert | Update | Delete deriving (Eq, Show)
+data Mutation
+  = Insert -- ^ New action.
+  | Update -- ^ Revision of an existing action.
+  | Delete -- ^ Removal of an action.
+  deriving (Eq, Show)
 instance FromJSON Mutation where
   parseJSON = withText "Mutation" $ \x -> case x of
     "insert" -> pure Insert
@@ -152,7 +162,10 @@ instance FromJSON Mutation where
     _ -> fail "unknown corporate action mutation"
 
 -- | Unlike the region filter, an emitted event always has one specific region.
-data EventRegion = EventUS | EventNonUS deriving (Eq, Show)
+data EventRegion
+  = EventUS -- ^ US emission.
+  | EventNonUS -- ^ Non-US emission.
+  deriving (Eq, Show)
 instance FromJSON EventRegion where
   parseJSON = withText "EventRegion" $ \x -> case x of
     "us" -> pure EventUS
@@ -161,14 +174,17 @@ instance FromJSON EventRegion where
 
 -- | A single emission, with exact decimal strings in the payload. Unknown
 -- discriminators and malformed known variants fail without advancing a cursor.
-data ActionEvent = ActionEvent
-  { eventId :: EventId
-  , emittedAt :: UTCTime
-  , mutation :: Mutation
-  , eventRegion :: EventRegion
-  , eventType :: ActionType
-  , eventAction :: CorporateAction Decimal
-  } deriving (Eq, Show)
+data ActionEvent
+  = -- | One emission with its own identity and a corporate action payload.
+    ActionEvent
+      { eventId :: EventId -- ^ Unique identifier of this emission, distinct from the action ID.
+      , emittedAt :: UTCTime -- ^ UTC time of this emission.
+      , mutation :: Mutation -- ^ Whether this emission inserts, revises or removes an action.
+      , eventRegion :: EventRegion -- ^ Region reported for this emission.
+      , eventType :: ActionType -- ^ Action category reported on the wire.
+      , eventAction :: CorporateAction Decimal -- ^ Action described by the emission.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON ActionEvent where
   parseJSON = withObject "ActionEvent" $ \o -> do

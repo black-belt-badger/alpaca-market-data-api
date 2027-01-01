@@ -25,10 +25,13 @@ import Alpaca.MarketData.Time (articleTime)
 import Alpaca.Models (PageToken (..))
 
 -- | Set either switch to 'Nothing' to omit it, or send an explicit boolean.
-data NewsContent = NewsContent
-  { includeContent :: Maybe Bool -- ^ Request available article text.
-  , excludeContentless :: Maybe Bool -- ^ Filter out articles without text.
-  } deriving (Eq, Show)
+data NewsContent
+  = -- | Request article content or filter articles by its availability.
+    NewsContent
+      { includeContent :: Maybe Bool -- ^ Request available article text.
+      , excludeContentless :: Maybe Bool -- ^ Filter out articles without text.
+      }
+  deriving (Eq, Show)
 
 -- | Search by update time and optional symbols. Omit symbols with @[]@.
 -- The limit is 1–50, default 10. Pass 'nextNewsToken' to 'nextHistoryPage'
@@ -55,16 +58,19 @@ newsArticlesWith q content = do
     boolText False = "false"
 
 -- | Original timestamp-based search. An empty symbol list omits the filter.
-data NewsQuery = NewsQuery
-  { newsStart :: Maybe UTCTime
-  , newsEnd :: Maybe UTCTime
-  , newsSymbols :: [Text]
-  , newsSort :: Maybe Sort
-  , newsLimit :: Maybe Int
-  , newsIncludeContent :: Maybe Bool
-  , newsExcludeContentless :: Maybe Bool
-  , newsPageToken :: Maybe PageToken
-  } deriving (Eq, Show)
+data NewsQuery
+  = -- | Select articles by update window and optional symbols.
+    NewsQuery
+      { newsStart :: Maybe UTCTime -- ^ Lower bound of the requested time range.
+      , newsEnd :: Maybe UTCTime -- ^ Upper bound of the requested time range.
+      , newsSymbols :: [Text] -- ^ Symbols to match. An empty list omits the filter.
+      , newsSort :: Maybe Sort -- ^ Requested result ordering. Omission leaves the default to the service.
+      , newsLimit :: Maybe Int -- ^ Maximum results requested per page, subject to the route limit.
+      , newsIncludeContent :: Maybe Bool -- ^ Ask for the article body where available.
+      , newsExcludeContentless :: Maybe Bool -- ^ Exclude articles without body text.
+      , newsPageToken :: Maybe PageToken -- ^ Cursor from the previous news response.
+      }
+  deriving (Eq, Show)
 
 -- | Build a news search with inclusive UTC bounds and optional filters.
 newsArticles :: NewsQuery -> Either Text (Endpoint () NewsPage)
@@ -82,9 +88,13 @@ nextNewsPage page query =
     _ -> Nothing
 
 -- | An image URI with size @thumb@, @small@ or @large@.
-data NewsImage = NewsImage
-  { newsImageSize :: Text, newsImageUrl :: Text
-  } deriving (Eq, Show)
+data NewsImage
+  = -- | An image variant linked from a story.
+    NewsImage
+      { newsImageSize :: Text -- ^ Size label for the image variant.
+      , newsImageUrl :: Text -- ^ Link supplied by the provider.
+      }
+  deriving (Eq, Show)
 instance FromJSON NewsImage where
   parseJSON = withObject "NewsImage" $ \o -> do
     size <- o .: "size"
@@ -127,19 +137,22 @@ nonempty o key = do
 -- retains its original type and decodes as @Just text@. The optional URL
 -- may also be null. IDs are checked as signed 64-bit values. The two
 -- timestamps retain the first twelve fractional digits (picoseconds).
-data NewsArticle = NewsArticle
-  { articleId :: Integer
-  , articleHeadline :: Text
-  , articleAuthor :: Text
-  , articleCreatedAt :: UTCTime
-  , articleUpdatedAt :: UTCTime
-  , articleSummary :: Text
-  , articleContent :: Maybe Text
-  , articleImages :: [NewsImage]
-  , articleSymbols :: [Text]
-  , articleSource :: Text
-  , articleUrl :: Maybe Text
-  } deriving (Eq, Show)
+data NewsArticle
+  = -- | Story metadata with optional text and media.
+    NewsArticle
+      { articleId :: Integer -- ^ Identifier assigned by the provider.
+      , articleHeadline :: Text -- ^ Published headline.
+      , articleAuthor :: Text -- ^ Byline as supplied.
+      , articleCreatedAt :: UTCTime -- ^ Creation time in UTC.
+      , articleUpdatedAt :: UTCTime -- ^ Last revision time in UTC.
+      , articleSummary :: Text -- ^ Article summary when available.
+      , articleContent :: Maybe Text -- ^ Article body when available.
+      , articleImages :: [NewsImage] -- ^ Image variants accompanying the story.
+      , articleSymbols :: [Text] -- ^ Symbols associated with this article.
+      , articleSource :: Text -- ^ Publishing source.
+      , articleUrl :: Maybe Text -- ^ Link supplied by the provider.
+      }
+  deriving (Eq, Show)
 instance FromJSON NewsArticle where
   parseJSON = withObject "NewsArticle" $ \o -> do
     identifier <- o .: "id" :: Parser Int64
@@ -151,9 +164,13 @@ instance FromJSON NewsArticle where
       <*> o .: "symbols" <*> nonempty o "source" <*> (o .:? "url" >>= traverse uri)
 
 -- | Articles in provider order and a required, nullable continuation.
-data NewsPage = NewsPage
-  { newsItems :: [NewsArticle], nextNewsToken :: Maybe PageToken
-  } deriving (Eq, Show)
+data NewsPage
+  = -- | Article results and their optional continuation.
+    NewsPage
+      { newsItems :: [NewsArticle] -- ^ Articles in response order.
+      , nextNewsToken :: Maybe PageToken -- ^ Cursor for the next page, if any.
+      }
+  deriving (Eq, Show)
 instance FromJSON NewsPage where
   parseJSON = withObject "NewsPage" $ \o ->
     NewsPage <$> o .: "news" <*> cursor o

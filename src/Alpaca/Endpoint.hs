@@ -11,28 +11,48 @@ import Data.Text (Text)
 import Alpaca.Json (decodeUniqueJson)
 import Alpaca.Models (ApiError)
 
-data Method = GET | POST | PUT | PATCH | DELETE deriving (Eq, Show)
+-- | HTTP verb in the pure request description. The transport chooses the host.
+data Method
+  = GET -- ^ Retrieve a resource.
+  | POST -- ^ Submit a request body.
+  | PUT -- ^ Replace a resource.
+  | PATCH -- ^ Update selected fields.
+  | DELETE -- ^ Remove a resource.
+  deriving (Eq, Show)
 
-data RequestBody a = NoBody | JsonBody a deriving (Eq, Show)
+-- | Optional JSON payload. A bodyless request sends no JSON bytes.
+data RequestBody a
+  = NoBody -- ^ Omit the body.
+  | JsonBody a -- ^ Encode the supplied value as JSON.
+  deriving (Eq, Show)
 
 -- | Successful JSON responses and endpoints that return no content.
-data ResponseSpec response = JsonResponse Int | EmptyResponse Int response
+data ResponseSpec response
+  = JsonResponse Int -- ^ Expected status for a JSON response.
+  | EmptyResponse Int response -- ^ Expected status and result to use when no bytes arrive.
   deriving (Eq, Show)
 
-data Endpoint request response = Endpoint
-  { endpointMethod :: Method
-  , endpointPath :: [Text]
-  , endpointQuery :: [(Text, Text)]
-  , endpointBody :: RequestBody request
-  , endpointResponse :: ResponseSpec response
-  } deriving (Eq, Show)
+-- | Request components paired with the expected status and body format.
+-- The transport supplies credentials and encodes path segments and query parameters.
+data Endpoint request response
+  = -- | Describe the request and its success contract without performing IO.
+    Endpoint
+      { endpointMethod :: Method -- ^ HTTP verb for this operation.
+      , endpointPath :: [Text] -- ^ Path segments before URL encoding.
+      , endpointQuery :: [(Text, Text)] -- ^ Query pairs before transport encoding.
+      , endpointBody :: RequestBody request -- ^ Payload to encode, if present.
+      , endpointResponse :: ResponseSpec response -- ^ Expected status and successful body shape.
+      }
+  deriving (Eq, Show)
 
+-- | A status mismatch, invalid JSON or content where none was expected.
 data ResponseError
-  = UnexpectedStatus Int (Maybe ApiError)
-  | InvalidJson String
-  | UnexpectedBody
+  = UnexpectedStatus Int (Maybe ApiError) -- ^ Actual status with a structured error if decoding succeeded.
+  | InvalidJson String -- ^ Decoder diagnostic for a response with the expected status.
+  | UnexpectedBody -- ^ Received bytes for a response declared empty.
   deriving (Eq, Show)
 
+-- | Encode a JSON request as lazy bytes. Return 'Nothing' for 'NoBody'.
 encodedBody :: ToJSON request => Endpoint request response -> Maybe LBS.ByteString
 encodedBody endpoint = case endpointBody endpoint of
   NoBody -> Nothing

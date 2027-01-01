@@ -17,10 +17,16 @@ import Alpaca.MarketData.Internal (get, optional, shown)
 import Alpaca.MarketData.Time (timestampAt)
 
 -- | Rank stocks by cumulative trading volume or by the number of trades.
-data Ranking = ByVolume | ByTrades deriving (Eq, Show)
+data Ranking
+  = ByVolume -- ^ Rank by traded volume.
+  | ByTrades -- ^ Rank by number of trades.
+  deriving (Eq, Show)
 
 -- | Which daily price changes to rank.
-data MarketType = Stocks | Crypto deriving (Eq, Show)
+data MarketType
+  = Stocks -- ^ Select the stock market.
+  | Crypto -- ^ Select the crypto market.
+  deriving (Eq, Show)
 instance FromJSON MarketType where
   parseJSON = withText "MarketType" $ \market -> case market of
     "stocks" -> pure Stocks
@@ -52,42 +58,54 @@ movers market count = get ["v1beta1","screener",kind,"movers"] <$> top 50 count
       Crypto -> "crypto"
 
 -- | Cumulative stock activity for the trading day.
-data MostActive = MostActive
-  { activeSymbol :: Text
-  , activeVolume :: Int64
-  , activeTradeCount :: Int64
-  } deriving (Eq, Show)
+data MostActive
+  = -- | Activity totals for one symbol.
+    MostActive
+      { activeSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , activeVolume :: Int64 -- ^ Traded volume as reported for the instrument.
+      , activeTradeCount :: Int64 -- ^ Number of reported trades.
+      }
+  deriving (Eq, Show)
 instance FromJSON MostActive where
   parseJSON = withObject "MostActive" $ \o ->
     MostActive <$> o .: "symbol" <*> o .: "volume" <*> o .: "trade_count"
 
 -- | Ranked stocks and the time the result was computed.
-data MostActives = MostActives
-  { activeStocks :: [MostActive]
-  , activesUpdated :: UTCTime
-  } deriving (Eq, Show)
+data MostActives
+  = -- | Ranked US stocks with the last update instant.
+    MostActives
+      { activeStocks :: [MostActive] -- ^ Stock activity in ranking order.
+      , activesUpdated :: UTCTime -- ^ UTC time of the ranking update.
+      }
+  deriving (Eq, Show)
 instance FromJSON MostActives where
   parseJSON = withObject "MostActives" $ \o ->
     MostActives <$> o .: "most_actives" <*> timestampAt "last_updated" o
 
 -- | Current price and signed absolute and percentage changes for one symbol.
-data Mover = Mover
-  { moverSymbol :: Text
-  , moverPrice :: Scientific
-  , moverChange :: Scientific
-  , moverPercentChange :: Scientific
-  } deriving (Eq, Show)
+data Mover
+  = -- | Price and change for a ranked symbol.
+    Mover
+      { moverSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , moverPrice :: Scientific -- ^ Reported price for this instrument.
+      , moverChange :: Scientific -- ^ Absolute price change.
+      , moverPercentChange :: Scientific -- ^ Relative change in percent.
+      }
+  deriving (Eq, Show)
 instance FromJSON Mover where
   parseJSON = withObject "Mover" $ \o ->
     Mover <$> o .: "symbol" <*> o .: "price" <*> o .: "change" <*> o .: "percent_change"
 
 -- | Separate rankings with the reported market and computation time.
-data Movers = Movers
-  { gainers :: [Mover]
-  , losers :: [Mover]
-  , moversMarket :: MarketType
-  , moversUpdated :: UTCTime
-  } deriving (Eq, Show)
+data Movers
+  = -- | Leaders on each side of the selected market.
+    Movers
+      { gainers :: [Mover] -- ^ Symbols ranked on the gaining side.
+      , losers :: [Mover] -- ^ Symbols ranked on the losing side.
+      , moversMarket :: MarketType -- ^ Market used for the ranking.
+      , moversUpdated :: UTCTime -- ^ UTC time of the ranking update.
+      }
+  deriving (Eq, Show)
 instance FromJSON Movers where
   parseJSON = withObject "Movers" $ \o ->
     Movers <$> o .: "gainers" <*> o .: "losers" <*> o .: "market_type"

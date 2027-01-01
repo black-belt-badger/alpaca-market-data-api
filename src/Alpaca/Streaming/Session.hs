@@ -52,6 +52,8 @@ import Alpaca.Streaming.MarketData
 -- Encoded auth bytes are sensitive and must never be logged by consumers.
 data Authentication = Authentication Text Text
 
+-- | Validate the key and secret without transmitting them. Reject blank text
+-- and control characters without echoing either value in the error.
 mkAuthentication :: Text -> Text -> Either Text Authentication
 mkAuthentication key secret
   | invalid key = Left "authentication key must be nonblank and contain no controls"
@@ -74,37 +76,43 @@ encodeAuthentication (Authentication key secret) =
 authenticationDeadline :: NominalDiffTime
 authenticationDeadline = 10
 
+-- | Progress through the welcome and authentication messages for one connection.
 data SessionPhase
-  = AwaitingWelcome
-  | AwaitingAuthentication
-  | SessionReady
-  | SessionRejected ProtocolProblem
+  = AwaitingWelcome -- ^ Wait for the connected message.
+  | AwaitingAuthentication -- ^ Welcome received, awaiting authentication success.
+  | SessionReady -- ^ Authentication succeeded.
+  | SessionRejected ProtocolProblem -- ^ Handshake rejected with a classified error.
   deriving (Eq, Show)
 
+-- | Classification of a WebSocket error code. These numbers belong to the stream
+-- protocol, independently of HTTP status codes. Retain unknown codes without
+-- copying potentially sensitive server text into the session state.
 data ProtocolProblem
-  = InvalidSyntax
-  | NotAuthenticated
-  | InvalidCredentials
-  | AlreadyAuthenticated
-  | AuthenticationTimeout
-  | SymbolLimitExceeded
-  | ConnectionLimitExceeded
-  | SlowConsumer
-  | InsufficientEntitlement
-  | InvalidSubscriptionAction
-  | MsgPackRequired
-  | OptionQuoteWildcardNotAllowed
-  | InvalidSubscriptionSymbol
-  | ProviderInternalError
-  | UnknownProtocolError Int
+  = InvalidSyntax -- ^ Code 400. The provider could not parse the message.
+  | NotAuthenticated -- ^ Code 401. Authentication is required.
+  | InvalidCredentials -- ^ Code 402. Authentication failed.
+  | AlreadyAuthenticated -- ^ Code 403. The connection is already authenticated.
+  | AuthenticationTimeout -- ^ Code 404. The authentication window expired.
+  | SymbolLimitExceeded -- ^ Code 405. Too many subscribed symbols.
+  | ConnectionLimitExceeded -- ^ Code 406. The connection quota is exhausted.
+  | SlowConsumer -- ^ Code 407. The reader fell behind.
+  | InsufficientEntitlement -- ^ Code 409. Subscription does not cover the request.
+  | InvalidSubscriptionAction -- ^ Code 410. Unsupported subscription action.
+  | MsgPackRequired -- ^ Code 412. Use MessagePack for this feed.
+  | OptionQuoteWildcardNotAllowed -- ^ Code 413. Select option quote symbols explicitly.
+  | InvalidSubscriptionSymbol -- ^ Code 414. Check the requested symbol.
+  | ProviderInternalError -- ^ Code 500. Provider-side failure.
+  | UnknownProtocolError Int -- ^ Keep the original number for a future or unfamiliar code.
   deriving (Eq, Show)
 
+-- | Advice to the caller. The pure session schedules no waits or network requests.
 data RetryDisposition
-  = RetryWithBackoff
-  | FixRequestOrEntitlement
-  | UnknownDisposition
+  = RetryWithBackoff -- ^ Consider reconnecting after a delay.
+  | FixRequestOrEntitlement -- ^ Correct configuration or access before another attempt.
+  | UnknownDisposition -- ^ The caller must decide how to handle the unfamiliar code.
   deriving (Eq, Show)
 
+-- | Translate a numeric stream error while preserving unrecognized codes.
 classifyProtocolError :: Int -> ProtocolProblem
 classifyProtocolError code = case code of
   400 -> InvalidSyntax
@@ -130,6 +138,8 @@ retryDisposition ProviderInternalError = RetryWithBackoff
 retryDisposition (UnknownProtocolError _) = UnknownDisposition
 retryDisposition _ = FixRequestOrEntitlement
 
+-- | True when still awaiting welcome or authentication at or after the deadline.
+-- Pass elapsed seconds since connection, measured on a monotonic clock.
 authenticationTimedOut :: NominalDiffTime -> SessionPhase -> Bool
 authenticationTimedOut elapsed phase =
   elapsed >= authenticationDeadline && case phase of
@@ -152,11 +162,22 @@ advanceSession phase message = case (phase, message) of
 -- | Desired channels are typed; acknowledgments retain provider-defined
 -- keys such as corrections and cancelErrors, but do not command them.
 data SubscriptionState = SubscriptionState
-  { subscriptionFeed :: StreamFeed
-  , desiredSubscriptions :: Map StreamChannel (Set Text)
-  , acknowledgedSubscriptions :: Map Text (Set Text)
+  { subscriptionFeed :: StreamFeed -- ^ Feed selected for this session.
+  , desiredSubscriptions :: Map StreamChannel (Set Text) -- ^ Intended symbols per channel, independent of confirmations.
+  , acknowledgedSubscriptions :: Map Text (Set Text) -- ^ Last complete server snapshot, including provider-defined keys.
   } deriving (Eq, Show)
 
+-- | Start with empty acknowledgements. Validate the desired channels and symbols
+-- for the given feed, returning 'Left' on an invalid selection. An empty list
+-- starts without subscriptions. A reconnect must obtain fresh acknowledgements.
+-- With @OverloadedStrings@ and imports of "Data.Text" (for @Text@),
+-- "Alpaca.Streaming.MarketData" and "Alpaca.Streaming.Session", prepare a
+-- request for two IEX symbols. No subscription has yet been confirmed.
+--
+-- @
+-- desiredBars :: Either Text SubscriptionState
+-- desiredBars = newSubscriptionState StockIex [(Bars, ["AAPL", "MSFT"])]
+-- @
 newSubscriptionState
   :: StreamFeed -> [(StreamChannel, [Text])] -> Either Text SubscriptionState
 newSubscriptionState feed updates =

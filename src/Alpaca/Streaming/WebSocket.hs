@@ -31,7 +31,9 @@ import Alpaca.Streaming.Session
 
 -- | Message payloads, excluding WebSocket headers. Outbound authentication
 -- frames contain secrets, so there is deliberately no 'Show' instance.
-data Frame = JsonFrame ByteString | MessagePackFrame ByteString
+data Frame
+  = JsonFrame ByteString -- ^ JSON message bytes.
+  | MessagePackFrame ByteString -- ^ Binary MessagePack bytes.
 
 -- | HTTP handshake header for the encoding selected by this session.
 contentType :: StreamFeed -> (Text, Text)
@@ -41,28 +43,31 @@ contentType feed = ("Content-Type", case streamEncoding feed of
 
 -- | The parsed value beside a payload in 'DataEvent' retains extra fields.
 data Payload
-  = Market MarketPayload
-  | Article StreamingNews
-  | OptionTradeData OptionTrade
-  | OptionQuoteData OptionQuote
+  = Market MarketPayload -- ^ A market update, including crypto and event contracts.
+  | Article StreamingNews -- ^ A news story or revision.
+  | OptionTradeData OptionTrade -- ^ A reported option execution.
+  | OptionQuoteData OptionQuote -- ^ An option bid and ask update.
   deriving (Eq, Show)
 
 -- | Compare against the last full acknowledgement, even during an update.
 -- Automatic stock trade events match the trades subscription.
-data Delivery = Matched | Unsolicited deriving (Eq, Show)
+data Delivery
+  = Matched -- ^ Matches the confirmed subscriptions.
+  | Unsolicited -- ^ Does not match the confirmed subscriptions.
+  deriving (Eq, Show)
 
 -- | Only 'DataEvent' with 'Matched' represents known, subscribed data.
 -- Acknowledgement establishes the active set, which can still differ from
 -- intent if the caller changed it while a command was in flight.
 data SessionEvent
-  = Connected
-  | Authenticated
-  | Acknowledged
-  | UpdateRejected ProtocolProblem
-  | SessionFailed ProtocolProblem
-  | PossibleGap
-  | DataEvent Delivery Payload Value
-  | UnknownEvent Text Value
+  = Connected -- ^ The provider sent its welcome message.
+  | Authenticated -- ^ The provider accepted authentication.
+  | Acknowledged -- ^ The provider confirmed the subscription snapshot.
+  | UpdateRejected ProtocolProblem -- ^ A subscription change failed.
+  | SessionFailed ProtocolProblem -- ^ The session failed with a protocol error.
+  | PossibleGap -- ^ Reconnection may have lost updates.
+  | DataEvent Delivery Payload Value -- ^ Delivery classification, decoded payload and original parsed value.
+  | UnknownEvent Text Value -- ^ A new tag with its parsed payload.
   deriving (Eq, Show)
 
 data Pending

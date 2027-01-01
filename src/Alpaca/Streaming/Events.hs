@@ -45,38 +45,43 @@ import Alpaca.Streaming.MarketData
 -- | Known payloads retain the original parsed JSON Value so any additional
 -- provider fields remain accessible. This is structural, not byte-exact.
 data TypedStreamEvent
-  = MarketDataEvent MarketPayload Value
-  | MarketControl StreamMessage
-  | UnknownMarketEvent Text Value
+  = MarketDataEvent MarketPayload Value -- ^ Typed update and its original parsed value.
+  | MarketControl StreamMessage -- ^ Session control message instead of a price update.
+  | UnknownMarketEvent Text Value -- ^ Unrecognized tag with its parsed object.
   deriving (Eq, Show)
 
+-- | One typed market update. Retain the surrounding event for the parsed wire value.
 data MarketPayload
-  = StockTradeEvent StockTrade
-  | CryptoTradeEvent CryptoTrade
-  | StockQuoteEvent StockQuote
-  | CryptoQuoteEvent CryptoQuote
-  | StockBarEvent BarKind MarketBar
-  | CryptoBarEvent BarKind MarketBar
-  | StockCorrectionEvent StockCorrection
-  | StockCancelErrorEvent StockCancelError
-  | StockStatusEvent StockStatus
-  | StockLuldEvent StockLuld
-  | StockImbalanceEvent StockImbalance
-  | KalshiTradeEvent KalshiTrade
-  | KalshiQuoteEvent KalshiQuote
-  | CryptoOrderbookEvent CryptoOrderbook
+  = StockTradeEvent StockTrade -- ^ US equity execution.
+  | CryptoTradeEvent CryptoTrade -- ^ Currency pair execution.
+  | StockQuoteEvent StockQuote -- ^ Stock bid and ask update.
+  | CryptoQuoteEvent CryptoQuote -- ^ Crypto bid and ask update.
+  | StockBarEvent BarKind MarketBar -- ^ Stock interval and bar values.
+  | CryptoBarEvent BarKind MarketBar -- ^ Crypto interval and bar values.
+  | StockCorrectionEvent StockCorrection -- ^ Revised details of a reported stock trade.
+  | StockCancelErrorEvent StockCancelError -- ^ Cancellation or error for an earlier execution.
+  | StockStatusEvent StockStatus -- ^ Trading status change.
+  | StockLuldEvent StockLuld -- ^ New trading bands.
+  | StockImbalanceEvent StockImbalance -- ^ Stock imbalance update.
+  | KalshiTradeEvent KalshiTrade -- ^ Trade between YES and NO participants.
+  | KalshiQuoteEvent KalshiQuote -- ^ Quotes for the two contract outcomes.
+  | CryptoOrderbookEvent CryptoOrderbook -- ^ Snapshot or delta for a currency pair.
   deriving (Eq, Show)
 
-data StockTrade = StockTrade
-  { stockTradeSymbol :: Text
-  , stockTradeId :: Integer
-  , stockTradeExchange :: Maybe Text
-  , stockTradePrice :: Scientific
-  , stockTradeSize :: Integer
-  , stockTradeConditions :: Maybe [Text]
-  , stockTradeTime :: UTCTime
-  , stockTradeTape :: Maybe Text
-  } deriving (Eq, Show)
+-- | Reported stock execution, including the reporting exchange and tape.
+data StockTrade
+  = -- | Report a stock execution with venue and trade identifiers.
+    StockTrade
+      { stockTradeSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , stockTradeId :: Integer -- ^ Execution identifier assigned by the provider or venue.
+      , stockTradeExchange :: Maybe Text -- ^ Exchange or venue associated with the observation.
+      , stockTradePrice :: Scientific -- ^ Execution price.
+      , stockTradeSize :: Integer -- ^ Quantity executed in the trade.
+      , stockTradeConditions :: Maybe [Text] -- ^ Condition codes supplied with the observation.
+      , stockTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , stockTradeTape :: Maybe Text -- ^ Reporting tape code.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON StockTrade where
   parseJSON = withObject "StockTrade" $ \o ->
@@ -84,32 +89,40 @@ instance FromJSON StockTrade where
       <*> nonNegative o "p" <*> nonNegative o "s" <*> o .:! "c"
       <*> timestamp o <*> o .:! "z"
 
-data CryptoTrade = CryptoTrade
-  { cryptoTradeSymbol :: Text
-  , cryptoTradeId :: Integer
-  , cryptoTradePrice :: Scientific
-  , cryptoTradeSize :: Scientific
-  , cryptoTradeTime :: UTCTime
-  , cryptoTradeTakerSide :: Maybe Text
-  } deriving (Eq, Show)
+-- | Execution for a currency pair. Sizes may be fractional.
+data CryptoTrade
+  = -- | One execution with its taker side.
+    CryptoTrade
+      { cryptoTradeSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , cryptoTradeId :: Integer -- ^ Execution identifier assigned by the provider or venue.
+      , cryptoTradePrice :: Scientific -- ^ Execution price.
+      , cryptoTradeSize :: Scientific -- ^ Quantity executed in the trade.
+      , cryptoTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , cryptoTradeTakerSide :: Maybe Text -- ^ Side that took liquidity.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON CryptoTrade where
   parseJSON = withObject "CryptoTrade" $ \o ->
     CryptoTrade <$> eventSymbol o <*> o .: "i" <*> nonNegative o "p"
       <*> nonNegative o "s" <*> timestamp o <*> o .:! "tks"
 
-data StockQuote = StockQuote
-  { stockQuoteSymbol :: Text
-  , stockQuoteBidExchange :: Maybe Text
-  , stockQuoteBidPrice :: Scientific
-  , stockQuoteBidSize :: Integer
-  , stockQuoteAskExchange :: Maybe Text
-  , stockQuoteAskPrice :: Scientific
-  , stockQuoteAskSize :: Integer
-  , stockQuoteConditions :: Maybe [Text]
-  , stockQuoteTime :: UTCTime
-  , stockQuoteTape :: Maybe Text
-  } deriving (Eq, Show)
+-- | Stock bid and ask, with a venue for each side.
+data StockQuote
+  = -- | Represent both sides of the stock quote.
+    StockQuote
+      { stockQuoteSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , stockQuoteBidExchange :: Maybe Text -- ^ Venue quoting the bid.
+      , stockQuoteBidPrice :: Scientific -- ^ Quoted buying price.
+      , stockQuoteBidSize :: Integer -- ^ Quantity available at the bid in feed units.
+      , stockQuoteAskExchange :: Maybe Text -- ^ Venue quoting the ask.
+      , stockQuoteAskPrice :: Scientific -- ^ Quoted selling price.
+      , stockQuoteAskSize :: Integer -- ^ Quantity available at the ask in feed units.
+      , stockQuoteConditions :: Maybe [Text] -- ^ Condition codes supplied with the observation.
+      , stockQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , stockQuoteTape :: Maybe Text -- ^ Reporting tape code.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON StockQuote where
   parseJSON = withObject "StockQuote" $ \o ->
@@ -117,36 +130,47 @@ instance FromJSON StockQuote where
       <*> nonNegative o "bs" <*> o .:! "ax" <*> nonNegative o "ap"
       <*> nonNegative o "as" <*> o .:! "c" <*> timestamp o <*> o .:! "z"
 
-data CryptoQuote = CryptoQuote
-  { cryptoQuoteSymbol :: Text
-  , cryptoQuoteBidPrice :: Scientific
-  , cryptoQuoteBidSize :: Scientific
-  , cryptoQuoteAskPrice :: Scientific
-  , cryptoQuoteAskSize :: Scientific
-  , cryptoQuoteTime :: UTCTime
-  } deriving (Eq, Show)
+-- | Bid and ask for a currency pair at one UTC instant.
+data CryptoQuote
+  = -- | Bid and ask for a pair at the observation time.
+    CryptoQuote
+      { cryptoQuoteSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , cryptoQuoteBidPrice :: Scientific -- ^ Quoted buying price.
+      , cryptoQuoteBidSize :: Scientific -- ^ Quantity available at the bid in feed units.
+      , cryptoQuoteAskPrice :: Scientific -- ^ Quoted selling price.
+      , cryptoQuoteAskSize :: Scientific -- ^ Quantity available at the ask in feed units.
+      , cryptoQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON CryptoQuote where
   parseJSON = withObject "CryptoQuote" $ \o ->
     CryptoQuote <$> eventSymbol o <*> nonNegative o "bp" <*> nonNegative o "bs"
       <*> nonNegative o "ap" <*> nonNegative o "as" <*> timestamp o
 
-data BarKind = MinuteBar | DailyBar | UpdatedBar
+-- | Distinguish the original minute, a later revision and the daily aggregation.
+data BarKind
+  = MinuteBar -- ^ Initial one-minute aggregation.
+  | DailyBar -- ^ Aggregation for the trading day.
+  | UpdatedBar -- ^ Revision of a previous minute.
   deriving (Eq, Show)
 
 -- | Stock volume is integral in documented samples. Crypto volume can be
 -- fractional despite the upstream "int" table, so Scientific preserves it.
-data MarketBar = MarketBar
-  { barSymbol :: Text
-  , barOpen :: Scientific
-  , barHigh :: Scientific
-  , barLow :: Scientific
-  , barClose :: Scientific
-  , barVolume :: Scientific
-  , barTradeCount :: Maybe Integer
-  , barVwap :: Maybe Scientific
-  , barTime :: UTCTime
-  } deriving (Eq, Show)
+data MarketBar
+  = -- | Values for one symbol and interval.
+    MarketBar
+      { barSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , barOpen :: Scientific -- ^ First price in the interval.
+      , barHigh :: Scientific -- ^ Highest price in the interval.
+      , barLow :: Scientific -- ^ Lowest price in the interval.
+      , barClose :: Scientific -- ^ Last price in the interval.
+      , barVolume :: Scientific -- ^ Traded volume as reported for the instrument.
+      , barTradeCount :: Maybe Integer -- ^ Number of reported trades.
+      , barVwap :: Maybe Scientific -- ^ Volume-weighted average price for the interval.
+      , barTime :: UTCTime -- ^ Start of this bar in UTC.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON MarketBar where
   parseJSON = withObject "MarketBar" $ \o -> do
@@ -158,20 +182,24 @@ instance FromJSON MarketBar where
       <*> nonNegative o "l" <*> nonNegative o "c" <*> nonNegative o "v"
       <*> pure count <*> pure vwap <*> timestamp o
 
-data StockCorrection = StockCorrection
-  { correctionSymbol :: Text
-  , correctionOriginalId :: Integer
-  , correctionOriginalPrice :: Scientific
-  , correctionOriginalSize :: Integer
-  , correctionOriginalConditions :: [Text]
-  , correctionCorrectedId :: Integer
-  , correctionCorrectedPrice :: Scientific
-  , correctionCorrectedSize :: Integer
-  , correctionCorrectedConditions :: [Text]
-  , correctionTime :: UTCTime
-  , correctionExchange :: Maybe Text
-  , correctionTape :: Maybe Text
-  } deriving (Eq, Show)
+-- | Original and corrected trade details. Use both identities to reconcile a prior print.
+data StockCorrection
+  = -- | Link the original and revised execution details.
+    StockCorrection
+      { correctionSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , correctionOriginalId :: Integer -- ^ Original trade identifier.
+      , correctionOriginalPrice :: Scientific -- ^ Reported price for this instrument.
+      , correctionOriginalSize :: Integer -- ^ Quantity reported for this observation.
+      , correctionOriginalConditions :: [Text] -- ^ Condition codes supplied with the observation.
+      , correctionCorrectedId :: Integer -- ^ Revised trade identifier.
+      , correctionCorrectedPrice :: Scientific -- ^ Reported price for this instrument.
+      , correctionCorrectedSize :: Integer -- ^ Quantity reported for this observation.
+      , correctionCorrectedConditions :: [Text] -- ^ Condition codes supplied with the observation.
+      , correctionTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , correctionExchange :: Maybe Text -- ^ Exchange or venue associated with the observation.
+      , correctionTape :: Maybe Text -- ^ Reporting tape code.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON StockCorrection where
   parseJSON = withObject "StockCorrection" $ \o ->
@@ -182,16 +210,19 @@ instance FromJSON StockCorrection where
 
 -- | Automatic with stock trades. The action is @C@ for cancellation
 -- or @E@ for a trade error.
-data StockCancelError = StockCancelError
-  { cancelSymbol :: Text
-  , cancelTradeId :: Integer
-  , cancelPrice :: Scientific
-  , cancelSize :: Integer
-  , cancelAction :: Text
-  , cancelTime :: UTCTime
-  , cancelExchange :: Maybe Text
-  , cancelTape :: Maybe Text
-  } deriving (Eq, Show)
+data StockCancelError
+  = -- | Identify the trade affected by the cancel or error code.
+    StockCancelError
+      { cancelSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , cancelTradeId :: Integer -- ^ Execution identifier assigned by the provider or venue.
+      , cancelPrice :: Scientific -- ^ Reported price for this instrument.
+      , cancelSize :: Integer -- ^ Quantity reported for this observation.
+      , cancelAction :: Text -- ^ Provider code for a canceled or erroneous trade.
+      , cancelTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , cancelExchange :: Maybe Text -- ^ Exchange or venue associated with the observation.
+      , cancelTape :: Maybe Text -- ^ Reporting tape code.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON StockCancelError where
   parseJSON = withObject "StockCancelError" $ \o -> do
@@ -201,15 +232,19 @@ instance FromJSON StockCancelError where
       <*> nonNegative o "p" <*> nonNegative o "s" <*> pure action
       <*> timestamp o <*> o .:! "x" <*> o .:! "z"
 
-data StockStatus = StockStatus
-  { statusSymbol :: Text
-  , statusCode :: Text
-  , statusMessage :: Maybe Text
-  , statusReasonCode :: Maybe Text
-  , statusReasonMessage :: Maybe Text
-  , statusTime :: UTCTime
-  , statusTape :: Maybe Text
-  } deriving (Eq, Show)
+-- | Trading status and reason codes with the accompanying provider text.
+data StockStatus
+  = -- | Status and reason from the trading venue.
+    StockStatus
+      { statusSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , statusCode :: Text -- ^ Trading status code.
+      , statusMessage :: Maybe Text -- ^ Text describing the trading status.
+      , statusReasonCode :: Maybe Text -- ^ Provider code explaining the status.
+      , statusReasonMessage :: Maybe Text -- ^ Text explaining the reason for the status.
+      , statusTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , statusTape :: Maybe Text -- ^ Reporting tape code.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON StockStatus where
   parseJSON = withObject "StockStatus" $ \o ->
@@ -217,14 +252,18 @@ instance FromJSON StockStatus where
       <*> o .:! "rc" <*> o .:! "rm" <*> timestamp o
       <*> o .:! "z"
 
-data StockLuld = StockLuld
-  { luldSymbol :: Text
-  , luldUpper :: Scientific
-  , luldLower :: Scientific
-  , luldIndicator :: Text
-  , luldTime :: UTCTime
-  , luldTape :: Maybe Text
-  } deriving (Eq, Show)
+-- | Limit-up and limit-down price bands at the reported UTC instant.
+data StockLuld
+  = -- | Published price limits and indicator.
+    StockLuld
+      { luldSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , luldUpper :: Scientific -- ^ Upper price band.
+      , luldLower :: Scientific -- ^ Lower price band.
+      , luldIndicator :: Text -- ^ Price band indicator from the provider.
+      , luldTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , luldTape :: Maybe Text -- ^ Reporting tape code.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON StockLuld where
   parseJSON = withObject "StockLuld" $ \o ->
@@ -232,12 +271,15 @@ instance FromJSON StockLuld where
       <*> o .: "i" <*> timestamp o <*> o .:! "z"
 
 -- | An explicit stock order imbalance, independent of trading status.
-data StockImbalance = StockImbalance
-  { imbalanceSymbol :: Text
-  , imbalancePrice :: Scientific
-  , imbalanceTape :: Text
-  , imbalanceTime :: UTCTime
-  } deriving (Eq, Show)
+data StockImbalance
+  = -- | Reported imbalance price and tape.
+    StockImbalance
+      { imbalanceSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , imbalancePrice :: Scientific -- ^ Reported price for this instrument.
+      , imbalanceTape :: Text -- ^ Reporting tape code.
+      , imbalanceTime :: UTCTime -- ^ UTC timestamp of the observation.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON StockImbalance where
   parseJSON = withObject "StockImbalance" $ \o ->
@@ -245,14 +287,17 @@ instance FromJSON StockImbalance where
 
 -- | A contract trade always quotes the YES price, even for a NO taker.
 -- Unlike the REST contract, stream prices and sizes are numbers.
-data KalshiTrade = KalshiTrade
-  { kalshiTradeSymbol :: Text
-  , kalshiTradeTime :: UTCTime
-  , kalshiTradeExchange :: Exchange
-  , kalshiYesPrice :: Scientific
-  , kalshiTradeSize :: Scientific
-  , kalshiTakerSide :: TakerSide
-  } deriving (Eq, Show)
+data KalshiTrade
+  = -- | Contract execution priced in YES terms.
+    KalshiTrade
+      { kalshiTradeSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , kalshiTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , kalshiTradeExchange :: Exchange -- ^ Exchange or venue associated with the observation.
+      , kalshiYesPrice :: Scientific -- ^ Execution price in YES terms.
+      , kalshiTradeSize :: Scientific -- ^ Quantity executed in the trade.
+      , kalshiTakerSide :: TakerSide -- ^ Side that took liquidity.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON KalshiTrade where
   parseJSON = withObject "KalshiTrade" $ \o -> do
@@ -264,10 +309,13 @@ instance FromJSON KalshiTrade where
 
 -- | Both values are zero for an absent order. Never infer an opposite
 -- level from this one.
-data OutcomeLevel = OutcomeLevel
-  { outcomePrice :: Scientific
-  , outcomeSize :: Scientific
-  } deriving (Eq, Show)
+data OutcomeLevel
+  = -- | Price and quantity for one outcome and side.
+    OutcomeLevel
+      { outcomePrice :: Scientific -- ^ Reported price for this instrument.
+      , outcomeSize :: Scientific -- ^ Quantity reported for this observation.
+      }
+  deriving (Eq, Show)
 
 outcome :: Object -> Key -> Key -> Parser OutcomeLevel
 outcome o priceKey sizeKey = do
@@ -277,15 +325,18 @@ outcome o priceKey sizeKey = do
   pure (OutcomeLevel price size)
 
 -- | Full top of book. Symbols are opaque, case-sensitive identifiers.
-data KalshiQuote = KalshiQuote
-  { kalshiQuoteSymbol :: Text
-  , kalshiQuoteTime :: UTCTime
-  , kalshiQuoteExchange :: Exchange
-  , kalshiYesBid :: OutcomeLevel
-  , kalshiYesAsk :: OutcomeLevel
-  , kalshiNoBid :: OutcomeLevel
-  , kalshiNoAsk :: OutcomeLevel
-  } deriving (Eq, Show)
+data KalshiQuote
+  = -- | Separate bids and asks for YES and NO.
+    KalshiQuote
+      { kalshiQuoteSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , kalshiQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , kalshiQuoteExchange :: Exchange -- ^ Exchange or venue associated with the observation.
+      , kalshiYesBid :: OutcomeLevel -- ^ Bid for the YES outcome.
+      , kalshiYesAsk :: OutcomeLevel -- ^ Offer for the YES outcome.
+      , kalshiNoBid :: OutcomeLevel -- ^ Bid for the NO outcome.
+      , kalshiNoAsk :: OutcomeLevel -- ^ Offer for the NO outcome.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON KalshiQuote where
   parseJSON = withObject "KalshiQuote" $ \o ->
@@ -293,11 +344,16 @@ instance FromJSON KalshiQuote where
       <*> outcome o "ybp" "ybs" <*> outcome o "yap" "yas"
       <*> outcome o "nbp" "nbs" <*> outcome o "nap" "nas"
 
-data BookLevel = BookLevel
-  { levelPrice :: Scientific
-  , levelSize :: Scientific
-  } deriving (Eq, Show)
+-- | One crypto price level. A zero size removes the level in an update.
+data BookLevel
+  = -- | Price and quantity at one level.
+    BookLevel
+      { levelPrice :: Scientific -- ^ Price of this level in the quote currency.
+      , levelSize :: Scientific -- ^ Quantity available at this price.
+      }
+  deriving (Eq, Show)
 
+-- | Reject negative prices and sizes. A zero size can remove a price level.
 instance FromJSON BookLevel where
   parseJSON = withObject "BookLevel" $ \o ->
     BookLevel <$> nonNegative o "p" <*> nonNegative o "s"
@@ -306,13 +362,17 @@ instance FromJSON BookLevel where
 levelDeletes :: BookLevel -> Bool
 levelDeletes level = levelSize level == 0
 
-data CryptoOrderbook = CryptoOrderbook
-  { orderbookSymbol :: Text
-  , orderbookTime :: UTCTime
-  , orderbookBids :: [BookLevel]
-  , orderbookAsks :: [BookLevel]
-  , orderbookReset :: Maybe Bool
-  } deriving (Eq, Show)
+-- | Snapshot or incremental order book update. Apply in delivery order with 'applyOrderbook'.
+data CryptoOrderbook
+  = -- | Apply changes to the named pair, resetting when indicated.
+    CryptoOrderbook
+      { orderbookSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , orderbookTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , orderbookBids :: [BookLevel] -- ^ Changes to buy levels.
+      , orderbookAsks :: [BookLevel] -- ^ Changes to sell levels.
+      , orderbookReset :: Maybe Bool -- ^ Whether to discard the old book before applying these levels.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON CryptoOrderbook where
   parseJSON = withObject "CryptoOrderbook" $ \o ->
@@ -321,9 +381,9 @@ instance FromJSON CryptoOrderbook where
 
 -- | One symbol on one crypto feed. Discard the book on a gap.
 data Orderbook = Orderbook
-  { bookSymbol :: Text
-  , bookBids :: Map Scientific Scientific
-  , bookAsks :: Map Scientific Scientific
+  { bookSymbol :: Text -- ^ Pair whose book is being maintained.
+  , bookBids :: Map Scientific Scientific -- ^ Buy levels keyed or listed by price.
+  , bookAsks :: Map Scientific Scientific -- ^ Sell levels keyed or listed by price.
   } deriving (Eq, Show)
 
 -- | Start with 'Nothing' and wait for a reset. Apply in wire order.

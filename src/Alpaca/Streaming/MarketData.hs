@@ -39,15 +39,28 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Alpaca.Streaming.Fields (invalidSymbol)
 
-data StreamEnvironment = Production | Sandbox deriving (Eq, Show)
+-- | WebSocket host selection. Sandbox access depends on the account.
+data StreamEnvironment
+  = Production -- ^ Use the production stream host.
+  | Sandbox -- ^ Use the sandbox stream host where available.
+  deriving (Eq, Show)
 
 -- | Feed names are versioned: stocks, crypto, option and news paths
 -- do not share one universal version.
 data StreamFeed
-  = StockSip | StockIex | StockDelayedSip | StockBoats | StockOvernight
-  | CryptoUs | CryptoUs1 | CryptoEu1
-  | OptionOpra | OptionIndicative
-  | StreamNews | StreamKalshi | StreamTest
+  = StockSip -- ^ Real-time consolidated stocks, subject to entitlement.
+  | StockIex -- ^ Stock updates from IEX.
+  | StockDelayedSip -- ^ Consolidated stocks with a 15-minute delay.
+  | StockBoats -- ^ Direct Blue Ocean ATS stream, subject to entitlement.
+  | StockOvernight -- ^ Derived overnight stock feed.
+  | CryptoUs -- ^ Crypto stream at @us@.
+  | CryptoUs1 -- ^ Crypto stream at @us-1@.
+  | CryptoEu1 -- ^ Crypto stream at @eu-1@.
+  | OptionOpra -- ^ Official options feed requiring entitlement.
+  | OptionIndicative -- ^ Indicative option stream using MessagePack.
+  | StreamNews -- ^ Real-time news articles and revisions.
+  | StreamKalshi -- ^ Kalshi contract quotes and trades.
+  | StreamTest -- ^ Synthetic test stream for FAKEPACA.
   deriving (Eq, Show)
 
 -- | Observed Basic paths. A supported wire contract does not establish
@@ -58,9 +71,13 @@ basicProductionFeeds =
   , OptionIndicative, StreamNews, StreamKalshi
   ]
 
-data StreamEncoding = JsonOrMsgPack | MsgPackOnly
+-- | Accepted wire formats for this feed. A frame holds a batch of messages.
+data StreamEncoding
+  = JsonOrMsgPack -- ^ JSON text or binary MessagePack.
+  | MsgPackOnly -- ^ Binary MessagePack required.
   deriving (Eq, Show)
 
+-- | Options require binary MessagePack. Other feeds allow JSON or MessagePack.
 streamEncoding :: StreamFeed -> StreamEncoding
 streamEncoding OptionOpra = MsgPackOnly
 streamEncoding OptionIndicative = MsgPackOnly
@@ -95,12 +112,25 @@ streamPath StreamTest = ["v2", "test"]
 -- | Corrections and trade cancels are automatically included when subscribed
 -- to stock trades; they are intentionally not independent subscription actions.
 data StreamChannel
-  = Trades | Quotes | Bars | UpdatedBars | DailyBars
-  | Statuses | Lulds | Orderbooks | News | Imbalances
+  = Trades -- ^ Individual executions.
+  | Quotes -- ^ Bid and ask updates.
+  | Bars -- ^ Minute aggregates.
+  | UpdatedBars -- ^ Revisions of prior minute bars.
+  | DailyBars -- ^ Daily aggregates.
+  | Statuses -- ^ Changes in trading status.
+  | Lulds -- ^ Limit-up and limit-down price bands.
+  | Orderbooks -- ^ Crypto order book snapshots and updates.
+  | News -- ^ Article updates for the requested selection.
+  | Imbalances -- ^ Order imbalance notifications.
   deriving (Eq, Ord, Show, Enum, Bounded)
 
-data SubscriptionAction = Subscribe | Unsubscribe deriving (Eq, Show)
+-- | Add or remove channels and symbols on an authenticated session.
+data SubscriptionAction
+  = Subscribe -- ^ Add the selected symbols.
+  | Unsubscribe -- ^ Remove the selected symbols.
+  deriving (Eq, Show)
 
+-- | Exact channel key for the subscription object.
 channelText :: StreamChannel -> Text
 channelText Trades = "trades"
 channelText Quotes = "quotes"
@@ -169,12 +199,13 @@ subscriptionMessage feed action channels
 -- | Control messages have typed fields. Data retain the entire object
 -- for feed-specific decoding. Treat error text as sensitive.
 data StreamMessage
-  = StreamSuccess Text
-  | StreamError Int Text
-  | StreamSubscription (Map Text [Text])
-  | StreamData Text Value
+  = StreamSuccess Text -- ^ Provider success message for the current phase.
+  | StreamError Int Text -- ^ Protocol code and potentially sensitive message.
+  | StreamSubscription (Map Text [Text]) -- ^ Full subscription snapshot keyed by channel.
+  | StreamData Text Value -- ^ Message tag and parsed payload for feed-specific decoding.
   deriving (Eq, Show)
 
+-- | Separate protocol messages from data for the feed-specific decoders.
 instance FromJSON StreamMessage where
   parseJSON = withObject "StreamMessage" $ \o -> do
     messageType <- o .: "T" :: Parser Text

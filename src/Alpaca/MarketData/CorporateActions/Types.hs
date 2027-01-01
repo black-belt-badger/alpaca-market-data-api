@@ -42,11 +42,22 @@ instance FromJSON ActionId where
 
 -- | Supported action kinds for both REST and stream filters.
 data ActionType
-  = CapitalGainsDistributionType | CashDividendType | CashMergerType
-  | ForwardSplitType | NameChangeType | PartialCallType | RedemptionType
-  | ReorganizationType | ReverseSplitType | RightsDistributionType | SpinOffType
-  | StockAndCashMergerType | StockDividendType | StockMergerType
-  | UnitSplitType | WorthlessRemovalType
+  = CapitalGainsDistributionType -- ^ Select capital gains distribution actions.
+  | CashDividendType -- ^ Select cash dividend actions.
+  | CashMergerType -- ^ Select cash merger actions.
+  | ForwardSplitType -- ^ Select forward split actions.
+  | NameChangeType -- ^ Select name change actions.
+  | PartialCallType -- ^ Select partial call actions.
+  | RedemptionType -- ^ Select redemption actions.
+  | ReorganizationType -- ^ Select reorganization actions.
+  | ReverseSplitType -- ^ Select reverse split actions.
+  | RightsDistributionType -- ^ Select rights distribution actions.
+  | SpinOffType -- ^ Select spin off actions.
+  | StockAndCashMergerType -- ^ Select stock and cash merger actions.
+  | StockDividendType -- ^ Select stock dividend actions.
+  | StockMergerType -- ^ Select stock merger actions.
+  | UnitSplitType -- ^ Select unit split actions.
+  | WorthlessRemovalType -- ^ Select worthless removal actions.
   deriving (Bounded, Enum, Eq, Ord, Show)
 
 -- | Singular REST filter value. Response groups append an @s@.
@@ -76,7 +87,11 @@ eventTypeText kind = (if kind == PartialCallType then "equity_" else "")
   <> actionName kind <> "_corporateaction_event"
 
 -- | Geographic filter. Omission defaults to US on REST and all regions on SSE.
-data Region = US | NonUS | AllRegions deriving (Eq, Show)
+data Region
+  = US -- ^ Select US actions.
+  | NonUS -- ^ Select actions outside the US.
+  | AllRegions -- ^ Include both regions.
+  deriving (Eq, Show)
 
 -- | Common wire spelling for the REST and SSE region selectors.
 regionText :: Region -> Text
@@ -86,40 +101,59 @@ regionText AllRegions = "all"
 
 -- | Identity, processing date, optional currency and variant-specific fields.
 -- Empty currency and ISIN values are preserved verbatim.
-data CorporateAction amount = CorporateAction
-  { actionId :: ActionId
-  , processDate :: Day
-  , actionCurrency :: Maybe Text
-  , actionDetails :: ActionDetails amount
-  } deriving (Eq, Show)
+data CorporateAction amount
+  = -- | Common identity and processing metadata with a typed payload.
+    CorporateAction
+      { actionId :: ActionId -- ^ Identifier shared by revisions of a corporate action.
+      , processDate :: Day -- ^ Processing day, distinct from the ex-date.
+      , actionCurrency :: Maybe Text -- ^ Currency code accompanying the amounts.
+      , actionDetails :: ActionDetails amount -- ^ Variant-specific terms of the action.
+      }
+  deriving (Eq, Show)
 
 -- | Security in a role such as acquirer, source or replacement. REST
 -- can omit the CUSIP even on processed actions. An empty value remains
 -- distinct from an absent one. Stream securities require the key.
-data Security = Security
-  { securitySymbol :: Text
-  , securityCusip :: Maybe Text
-  , securityIsin :: Maybe Text
-  } deriving (Eq, Show)
+data Security
+  = -- | Symbol and any available security identifiers.
+    Security
+      { securitySymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , securityCusip :: Maybe Text -- ^ CUSIP when provided.
+      , securityIsin :: Maybe Text -- ^ ISIN when provided.
+      }
+  deriving (Eq, Show)
 
 -- | A reorganization can deliver several replacement securities.
-data Allocation a = Allocation
-  { replacement :: Security
-  , replacementRate :: a
-  , sourceRate :: a
-  } deriving (Eq, Show)
+data Allocation a
+  = -- | A replacement security and its conversion ratio.
+    Allocation
+      { replacement :: Security -- ^ Security delivered in the reorganization.
+      , replacementRate :: a -- ^ Replacement units in the conversion ratio.
+      , sourceRate :: a -- ^ Source units in the conversion ratio.
+      }
+  deriving (Eq, Show)
 
 -- | Optional record and payment dates on distributions and splits.
-data PaymentDates = PaymentDates
-  { recordDate :: Maybe Day
-  , payableDate :: Maybe Day
-  } deriving (Eq, Show)
+data PaymentDates
+  = -- | The record and payment dates when available.
+    PaymentDates
+      { recordDate :: Maybe Day -- ^ Date used to determine holders of record.
+      , payableDate :: Maybe Day -- ^ Scheduled payment date.
+      }
+  deriving (Eq, Show)
 
 -- | At least one leg is present. The combined case gives long then short.
-data GainRates a = LongTerm a | ShortTerm a | Combined a a deriving (Eq, Show)
+data GainRates a
+  = LongTerm a -- ^ Long-term component only.
+  | ShortTerm a -- ^ Short-term component only.
+  | Combined a a -- ^ Long-term rate followed by short-term rate.
+  deriving (Eq, Show)
 
 -- | Optional subtype for cash dividends.
-data DividendType = Interest | ReturnOfCapital deriving (Eq, Show)
+data DividendType
+  = Interest -- ^ The distribution represents interest.
+  | ReturnOfCapital -- ^ The distribution returns capital.
+  deriving (Eq, Show)
 instance FromJSON DividendType where
   parseJSON = withText "DividendType" $ \x -> case x of
     "interest" -> pure Interest
@@ -127,7 +161,10 @@ instance FromJSON DividendType where
     _ -> fail "unknown dividend subtype"
 
 -- | Drawing in which the partial call was allocated.
-data LotteryType = Original | Supplemental deriving (Eq, Show)
+data LotteryType
+  = Original -- ^ Initial drawing.
+  | Supplemental -- ^ Additional drawing.
+  deriving (Eq, Show)
 instance FromJSON LotteryType where
   parseJSON = withText "LotteryType" $ \x -> case x of
     "original" -> pure Original
@@ -139,56 +176,148 @@ instance FromJSON LotteryType where
 -- An incomplete REST action can omit its ex-date or a CUSIP. The
 -- corresponding required fields are checked on stream mutations.
 data ActionDetails a
-  = CapitalGainsDistribution
-      { security :: Security, exDate :: Maybe Day, payments :: PaymentDates
-      , gainRates :: GainRates a }
-  | CashDividend
-      { security :: Security, exDate :: Maybe Day, payments :: PaymentDates
-      , rate :: a, special :: Bool, foreignIssuer :: Bool
-      , dividendType :: Maybe DividendType
-      , dueBillOn :: Maybe Day, dueBillOff :: Maybe Day }
-  | CashMerger
-      { acquiree :: Security, buyerSymbol :: Maybe Text, buyerCusip :: Maybe Text
-      , buyerIsin :: Maybe Text, rate :: a, effectiveDate :: Day, payable :: Maybe Day }
-  | ForwardSplit
-      { security :: Security, exDate :: Maybe Day, payments :: PaymentDates
-      , oldRate :: a, newRate :: a, dueBillRedemption :: Maybe Day }
-  | NameChange { oldSecurity :: Security, newSecurity :: Security }
-  | PartialCall
-      { callSymbol :: Text, callCusip :: Maybe Text, callIsin :: Maybe Text
-      , payments :: PaymentDates, callPrice :: Maybe a, dividendRate :: Maybe a
-      , lotteryType :: Maybe LotteryType, lotteryDate :: Maybe Day
-      , resultsPublicationDate :: Maybe Day }
-  | Redemption { security :: Security, rate :: a, payable :: Maybe Day }
-  | Reorganization
-      { security :: Security, effectiveDate :: Day, payable :: Maybe Day
-      , reorganizationCash :: Maybe a, stockMovements :: Maybe [Allocation a] }
-  | ReverseSplit
-      { oldSecurity :: Security, newSymbol :: Maybe Text, newCusip :: Maybe Text
-      , newIsin :: Maybe Text, oldRate :: a, newRate :: a
-      , exDate :: Maybe Day, payments :: PaymentDates }
-  | RightsDistribution
-      { sourceSecurity :: Security, newSecurity :: Security, rate :: a
-      , exDate :: Maybe Day, rightsPayable :: Day, rightsRecord :: Maybe Day
-      , expiration :: Maybe Day }
-  | SpinOff
-      { sourceSecurity :: Security, newSecurity :: Security, spinSourceRate :: a
-      , newRate :: a, exDate :: Maybe Day, payments :: PaymentDates
-      , dueBillRedemption :: Maybe Day }
-  | StockAndCashMerger
-      { acquirer :: Security, acquirerRate :: a, acquiree :: Security
-      , acquireeRate :: a, cashRate :: a, effectiveDate :: Day, payable :: Maybe Day }
-  | StockDividend
-      { security :: Security, exDate :: Maybe Day, payments :: PaymentDates
-      , rate :: a, additionalRate :: Maybe a }
-  | StockMerger
-      { acquirer :: Security, acquirerRate :: a, acquiree :: Security
-      , acquireeRate :: a, effectiveDate :: Day, payable :: Maybe Day }
-  | UnitSplit
-      { oldSecurity :: Security, oldRate :: a, newSecurity :: Security, newRate :: a
-      , alternateSecurity :: Security, alternateRate :: a
-      , effectiveDate :: Day, payable :: Maybe Day }
-  | WorthlessRemoval { security :: Security }
+  = -- | A distribution with short-term or long-term gains.
+    CapitalGainsDistribution
+      { security :: Security -- ^ Security affected by this action.
+      , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
+      , payments :: PaymentDates -- ^ Available record and payment dates.
+      , gainRates :: GainRates a -- ^ Long-term or short-term components, or both.
+      }
+  | -- | Cash paid to holders of the security.
+    CashDividend
+      { security :: Security -- ^ Security affected by this action.
+      , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
+      , payments :: PaymentDates -- ^ Available record and payment dates.
+      , rate :: a -- ^ Rate in the terms of this action variant.
+      , special :: Bool -- ^ Whether the dividend is classified as special.
+      , foreignIssuer :: Bool -- ^ Whether the issuer is foreign.
+      , dividendType :: Maybe DividendType -- ^ Optional classification of the distribution.
+      , dueBillOn :: Maybe Day -- ^ First due bill date.
+      , dueBillOff :: Maybe Day -- ^ End of the due bill period.
+      }
+  | -- | Cash consideration for the acquired security.
+    CashMerger
+      { acquiree :: Security -- ^ Security being acquired.
+      , buyerSymbol :: Maybe Text -- ^ Buyer symbol, when known.
+      , buyerCusip :: Maybe Text -- ^ CUSIP of the identified security when available.
+      , buyerIsin :: Maybe Text -- ^ ISIN of the identified security when available.
+      , rate :: a -- ^ Rate in the terms of this action variant.
+      , effectiveDate :: Day -- ^ Day on which the change takes effect.
+      , payable :: Maybe Day -- ^ Date consideration is payable, if known.
+      }
+  | -- | Share conversion in a forward split.
+    ForwardSplit
+      { security :: Security -- ^ Security affected by this action.
+      , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
+      , payments :: PaymentDates -- ^ Available record and payment dates.
+      , oldRate :: a -- ^ Original units in the conversion ratio.
+      , newRate :: a -- ^ Resulting units in the conversion ratio.
+      , dueBillRedemption :: Maybe Day -- ^ Due bill redemption date.
+      }
+  | -- | Security identifiers before and after a name change.
+    NameChange
+      { oldSecurity :: Security -- ^ Security before the change.
+      , newSecurity :: Security -- ^ Security after the change.
+      }
+  | -- | A partial redemption with optional lottery information.
+    PartialCall
+      { callSymbol :: Text -- ^ Symbol subject to the partial call.
+      , callCusip :: Maybe Text -- ^ CUSIP of the identified security when available.
+      , callIsin :: Maybe Text -- ^ ISIN of the identified security when available.
+      , payments :: PaymentDates -- ^ Available record and payment dates.
+      , callPrice :: Maybe a -- ^ Redemption price for the call.
+      , dividendRate :: Maybe a -- ^ Applicable dividend rate.
+      , lotteryType :: Maybe LotteryType -- ^ Drawing used for allocation.
+      , lotteryDate :: Maybe Day -- ^ Date of the allocation drawing.
+      , resultsPublicationDate :: Maybe Day -- ^ Publication date for the drawing results.
+      }
+  | -- | A security redeemed at the supplied rate.
+    Redemption
+      { security :: Security -- ^ Security affected by this action.
+      , rate :: a -- ^ Rate in the terms of this action variant.
+      , payable :: Maybe Day -- ^ Date consideration is payable, if known.
+      }
+  | -- | Reorganization with possible cash or replacement securities.
+    Reorganization
+      { security :: Security -- ^ Security affected by this action.
+      , effectiveDate :: Day -- ^ Day on which the change takes effect.
+      , payable :: Maybe Day -- ^ Date consideration is payable, if known.
+      , reorganizationCash :: Maybe a -- ^ Cash component of the reorganization.
+      , stockMovements :: Maybe [Allocation a] -- ^ Securities and ratios in the reorganization.
+      }
+  | -- | Share conversion in a reverse split.
+    ReverseSplit
+      { oldSecurity :: Security -- ^ Security before the change.
+      , newSymbol :: Maybe Text -- ^ Symbol after the change when available.
+      , newCusip :: Maybe Text -- ^ CUSIP of the identified security when available.
+      , newIsin :: Maybe Text -- ^ ISIN of the identified security when available.
+      , oldRate :: a -- ^ Original units in the conversion ratio.
+      , newRate :: a -- ^ Resulting units in the conversion ratio.
+      , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
+      , payments :: PaymentDates -- ^ Available record and payment dates.
+      }
+  | -- | Rights issued to holders of the source security.
+    RightsDistribution
+      { sourceSecurity :: Security -- ^ Security giving rise to the distribution.
+      , newSecurity :: Security -- ^ Security after the change.
+      , rate :: a -- ^ Rate in the terms of this action variant.
+      , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
+      , rightsPayable :: Day -- ^ Payment date for the rights.
+      , rightsRecord :: Maybe Day -- ^ Record date for the rights.
+      , expiration :: Maybe Day -- ^ Last date of the rights.
+      }
+  | -- | Distribution of a new security from an existing holding.
+    SpinOff
+      { sourceSecurity :: Security -- ^ Security giving rise to the distribution.
+      , newSecurity :: Security -- ^ Security after the change.
+      , spinSourceRate :: a -- ^ Source units used to calculate the spin-off allocation.
+      , newRate :: a -- ^ Resulting units in the conversion ratio.
+      , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
+      , payments :: PaymentDates -- ^ Available record and payment dates.
+      , dueBillRedemption :: Maybe Day -- ^ Due bill redemption date.
+      }
+  | -- | A merger involving shares and cash.
+    StockAndCashMerger
+      { acquirer :: Security -- ^ Acquiring security in the merger.
+      , acquirerRate :: a -- ^ Acquirer units in the merger ratio.
+      , acquiree :: Security -- ^ Security being acquired.
+      , acquireeRate :: a -- ^ Acquiree units in the merger ratio.
+      , cashRate :: a -- ^ Cash component of the merger.
+      , effectiveDate :: Day -- ^ Day on which the change takes effect.
+      , payable :: Maybe Day -- ^ Date consideration is payable, if known.
+      }
+  | -- | Distribution paid in securities.
+    StockDividend
+      { security :: Security -- ^ Security affected by this action.
+      , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
+      , payments :: PaymentDates -- ^ Available record and payment dates.
+      , rate :: a -- ^ Rate in the terms of this action variant.
+      , additionalRate :: Maybe a -- ^ Additional distribution rate, if supplied.
+      }
+  | -- | Exchange of shares in a merger.
+    StockMerger
+      { acquirer :: Security -- ^ Acquiring security in the merger.
+      , acquirerRate :: a -- ^ Acquirer units in the merger ratio.
+      , acquiree :: Security -- ^ Security being acquired.
+      , acquireeRate :: a -- ^ Acquiree units in the merger ratio.
+      , effectiveDate :: Day -- ^ Day on which the change takes effect.
+      , payable :: Maybe Day -- ^ Date consideration is payable, if known.
+      }
+  | -- | Separation of a unit into component securities.
+    UnitSplit
+      { oldSecurity :: Security -- ^ Security before the change.
+      , oldRate :: a -- ^ Original units in the conversion ratio.
+      , newSecurity :: Security -- ^ Security after the change.
+      , newRate :: a -- ^ Resulting units in the conversion ratio.
+      , alternateSecurity :: Security -- ^ Other security distributed in the unit split.
+      , alternateRate :: a -- ^ Units of the other distributed security.
+      , effectiveDate :: Day -- ^ Day on which the change takes effect.
+      , payable :: Maybe Day -- ^ Date consideration is payable, if known.
+      }
+  | -- | Removal of a worthless security.
+    WorthlessRemoval
+      { security :: Security -- ^ Security affected by this action.
+      }
   deriving (Eq, Show)
 
 data Source = Rest | Stream deriving Eq

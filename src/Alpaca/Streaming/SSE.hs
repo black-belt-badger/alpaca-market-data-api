@@ -19,15 +19,21 @@ import qualified Data.Text.Encoding as UTF8
 -- | A blank-line-terminated message with at least one @data@ field.
 -- Multiple data lines are joined by LF. The SSE @id@ persists across
 -- records and is independent of any identifiers inside the payload.
-data SSERecord = SSERecord
-  { sseEvent :: Text
-  , sseId :: Text
-  , sseData :: Text
-  } deriving (Eq, Show)
+data SSERecord
+  = -- | A complete server-sent event with joined data lines.
+    SSERecord
+      { sseEvent :: Text -- ^ Event name supplied by the SSE stream.
+      , sseId :: Text -- ^ Persistent SSE identifier, separate from the JSON payload.
+      , sseData :: Text -- ^ Data lines joined with newline characters.
+      }
+  deriving (Eq, Show)
 
 -- | A corrupt record or an interrupted transmission. Never dispatch a
 -- partial event at EOF.
-data SSEError = InvalidUTF8 | TruncatedSSE deriving (Eq, Show)
+data SSEError
+  = InvalidUTF8 -- ^ A record contains invalid UTF-8 bytes.
+  | TruncatedSSE -- ^ The stream ended before the record was complete.
+  deriving (Eq, Show)
 
 -- | Opaque connection state. A partial line is retained in reverse chunks
 -- so byte-at-a-time delivery needs no repeated copying of the whole line.

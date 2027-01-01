@@ -26,7 +26,10 @@ import Alpaca.Models (PageToken (..))
 
 -- | HTTPS environments in the Market Data specification. Availability and
 -- credentials are determined separately for each service.
-data MarketServer = MarketProduction | MarketSandbox deriving (Eq, Show)
+data MarketServer
+  = MarketProduction -- ^ Select the production data origin.
+  | MarketSandbox -- ^ Select the sandbox data origin.
+  deriving (Eq, Show)
 
 -- | Origin for REST endpoints, without a trailing slash. The corporate
 -- action event stream uses its own HTTPS origin instead.
@@ -35,26 +38,40 @@ restBaseUrl MarketProduction = "https://data.alpaca.markets"
 restBaseUrl MarketSandbox = "https://data.sandbox.alpaca.markets"
 
 -- | Chronological order. News sorts on update time.
-data Sort = Asc | Desc deriving (Eq, Show)
+data Sort
+  = Asc -- ^ Earliest first.
+  | Desc -- ^ Latest first.
+  deriving (Eq, Show)
 
 -- | Bar intervals. See 'timeframeText' for the supported multiples.
-data Timeframe = Minutes Int | Hours Int | Day | Week | Months Int
+data Timeframe
+  = Minutes Int -- ^ Interval in minutes, subject to timeframe validation.
+  | Hours Int -- ^ Interval in hours, subject to timeframe validation.
+  | Day -- ^ One trading day.
+  | Week -- ^ Weekly aggregation.
+  | Months Int -- ^ Interval in months, subject to timeframe validation.
   deriving (Eq, Show)
 
 -- | Inclusive bound. Dates stay date-only on the wire and compare as
 -- midnight UTC when validating a range.
-data Bound = DateOnly Day | AtUTC UTCTime deriving (Eq, Show)
+data Bound
+  = DateOnly Day -- ^ Keep a calendar date without adding a time.
+  | AtUTC UTCTime -- ^ Use an absolute UTC instant.
+  deriving (Eq, Show)
 
 -- | Shared by crypto and option history and news. Use unescaped symbols.
 -- Limits apply across symbols. News alone allows an empty symbol list.
-data HistoryQuery = HistoryQuery
-  { historySymbols :: [Text]
-  , historyStart :: Maybe Bound
-  , historyEnd :: Maybe Bound
-  , historyLimit :: Maybe Int
-  , historySort :: Maybe Sort
-  , historyPageToken :: Maybe PageToken
-  } deriving (Eq, Show)
+data HistoryQuery
+  = -- | Combine symbols, time bounds and per-page filters.
+    HistoryQuery
+      { historySymbols :: [Text] -- ^ Instruments to include. News permits an empty list for all symbols.
+      , historyStart :: Maybe Bound -- ^ Lower bound of the requested time range.
+      , historyEnd :: Maybe Bound -- ^ Upper bound of the requested time range.
+      , historyLimit :: Maybe Int -- ^ Maximum results requested per page, subject to the route limit.
+      , historySort :: Maybe Sort -- ^ Requested result ordering. Omission leaves the default to the service.
+      , historyPageToken :: Maybe PageToken -- ^ Cursor from the previous page. Omit for the first page.
+      }
+  deriving (Eq, Show)
 
 -- | Select symbols and omit all optional history filters.
 defaultHistory :: [Text] -> HistoryQuery
@@ -69,14 +86,17 @@ nextHistoryPage _ _ = Nothing
 
 -- | Pagination tokens are opaque. Keep the other request filters unchanged
 -- when resuming so the token remains meaningful to Alpaca.
-data MarketQuery = MarketQuery
-  { marketSymbols :: [Text]
-  , marketStart :: Maybe UTCTime
-  , marketEnd :: Maybe UTCTime
-  , marketLimit :: Maybe Int
-  , marketSort :: Maybe Sort
-  , marketPageToken :: Maybe PageToken
-  } deriving (Eq, Show)
+data MarketQuery
+  = -- | Select symbols and UTC bounds for the original bars interface.
+    MarketQuery
+      { marketSymbols :: [Text] -- ^ Symbols submitted together in this query.
+      , marketStart :: Maybe UTCTime -- ^ Lower bound of the requested time range.
+      , marketEnd :: Maybe UTCTime -- ^ Upper bound of the requested time range.
+      , marketLimit :: Maybe Int -- ^ Page size shared across the requested symbols.
+      , marketSort :: Maybe Sort -- ^ Requested result ordering. Omission leaves the default to the service.
+      , marketPageToken :: Maybe PageToken -- ^ Cursor from the previous symbol page. Omit initially.
+      }
+  deriving (Eq, Show)
 
 -- | Validate shared history constraints with an optional symbol-count cap.
 validateMarketQuery :: Maybe Int -> MarketQuery -> Either Text ()
@@ -123,6 +143,13 @@ marketParameters request =
 
 -- | Resume with the provider's opaque token, even if this page was empty.
 -- The caller decides how many pages to fetch and guards against cycles.
+-- Keep the same filters and stop on 'Nothing'. For a wrapped response, import
+-- "Alpaca.MarketData.Common" and unwrap the symbol page first.
+--
+-- @
+-- resumeBars :: BarsPage -> MarketQuery -> Maybe MarketQuery
+-- resumeBars page query = nextMarketPage (unBarsPage page) query
+-- @
 nextMarketPage :: SymbolPage a -> MarketQuery -> Maybe MarketQuery
 nextMarketPage page request =
   case symbolPageToken page of
@@ -135,45 +162,66 @@ maybePair key value = maybe [] (\v -> [(key,v)]) value
 
 -- | The limit is shared across *all* symbols. A page can therefore contain
 -- records for only one symbol even when several were requested.
-data SymbolPage a = SymbolPage
-  { symbolPageData :: Map Text [a]
-  , symbolPageToken :: Maybe PageToken
-  } deriving (Eq, Show)
+data SymbolPage a
+  = -- | Group returned rows by symbol and keep the continuation separate.
+    SymbolPage
+      { symbolPageData :: Map Text [a] -- ^ Per-symbol rows. A symbol can be absent on a particular page.
+      , symbolPageToken :: Maybe PageToken -- ^ Pass to the next query, or stop when absent.
+      }
+  deriving (Eq, Show)
 
 parseSymbolPage :: FromJSON a => Text -> Value -> Parser (SymbolPage a)
 parseSymbolPage field = withObject "SymbolPage" $ \obj ->
   SymbolPage <$> obj .: fromText field <*> obj .: "next_page_token"
 
 -- | Original grouped @bars@ response for 'nextMarketPage'.
-newtype BarsPage = BarsPage { unBarsPage :: SymbolPage Bar }
+newtype BarsPage
+  = -- | Wrap the bars collection for the selected symbols.
+    BarsPage
+      { unBarsPage :: SymbolPage Bar -- ^ Extract the symbol page before calling 'nextMarketPage'.
+      }
   deriving (Eq, Show)
+-- | Require both the @bars@ map and @next_page_token@. JSON null marks the last page.
 instance FromJSON BarsPage where
   parseJSON value = BarsPage <$> parseSymbolPage "bars" value
 
 -- | Original grouped @trades@ response for 'nextMarketPage'.
-newtype TradesPage = TradesPage { unTradesPage :: SymbolPage Trade }
+newtype TradesPage
+  = -- | Wrap executions grouped by symbol.
+    TradesPage
+      { unTradesPage :: SymbolPage Trade -- ^ Underlying symbol page of trades.
+      }
   deriving (Eq, Show)
+-- | Require both the @trades@ map and @next_page_token@. JSON null marks the last page.
 instance FromJSON TradesPage where
   parseJSON value = TradesPage <$> parseSymbolPage "trades" value
 
 -- | Original grouped @quotes@ response for 'nextMarketPage'.
-newtype QuotesPage = QuotesPage { unQuotesPage :: SymbolPage Quote }
+newtype QuotesPage
+  = -- | Wrap quotes grouped by symbol.
+    QuotesPage
+      { unQuotesPage :: SymbolPage Quote -- ^ Underlying symbol page of quotes.
+      }
   deriving (Eq, Show)
+-- | Require both the @quotes@ map and @next_page_token@. JSON null marks the last page.
 instance FromJSON QuotesPage where
   parseJSON value = QuotesPage <$> parseSymbolPage "quotes" value
 
 -- | Legacy aggregate shared across asset classes. The trade count and
 -- volume-weighted average price can be omitted on this interface.
-data Bar = Bar
-  { barTime :: UTCTime
-  , barOpen :: Scientific
-  , barHigh :: Scientific
-  , barLow :: Scientific
-  , barClose :: Scientific
-  , barVolume :: Scientific
-  , barTradeCount :: Maybe Int
-  , barVwap :: Maybe Scientific
-  } deriving (Eq, Show)
+data Bar
+  = -- | Prices and volume over one interval.
+    Bar
+      { barTime :: UTCTime -- ^ Start of this bar in UTC.
+      , barOpen :: Scientific -- ^ First price in the interval.
+      , barHigh :: Scientific -- ^ Highest price in the interval.
+      , barLow :: Scientific -- ^ Lowest price in the interval.
+      , barClose :: Scientific -- ^ Last price in the interval.
+      , barVolume :: Scientific -- ^ Traded volume as reported for the instrument.
+      , barTradeCount :: Maybe Int -- ^ Number of reported trades.
+      , barVwap :: Maybe Scientific -- ^ Volume-weighted average price for the interval.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON Bar where
   parseJSON = withObject "Bar" $ \o ->
@@ -181,23 +229,28 @@ instance FromJSON Bar where
         <*> o .: "c" <*> o .: "v" <*> o .:? "n" <*> o .:? "vw"
 
 -- | Stock trade conditions are arrays; option trades may use a single code.
-data TradeConditions = ConditionList [Text] | ConditionCode Text
+data TradeConditions
+  = ConditionList [Text] -- ^ An array of condition codes in wire order.
+  | ConditionCode Text -- ^ A single textual condition.
   deriving (Eq, Show)
 instance FromJSON TradeConditions where
   parseJSON v = (ConditionList <$> parseJSON v) <|> (ConditionCode <$> parseJSON v)
 
 -- | Legacy print with optional metadata for different asset classes.
 -- Use the family-specific builders to enforce required IDs or exchanges.
-data Trade = Trade
-  { tradeTime :: UTCTime
-  , tradePrice :: Scientific
-  , tradeSize :: Scientific
-  , tradeId :: Maybe Integer
-  , tradeExchange :: Maybe Text
-  , tradeConditions :: Maybe TradeConditions
-  , tradeTape :: Maybe Text
-  , tradeTakerSide :: Maybe Text
-  } deriving (Eq, Show)
+data Trade
+  = -- | A single execution with feed-specific metadata.
+    Trade
+      { tradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , tradePrice :: Scientific -- ^ Reported price for this instrument.
+      , tradeSize :: Scientific -- ^ Quantity reported for this observation.
+      , tradeId :: Maybe Integer -- ^ Identifier assigned by the provider.
+      , tradeExchange :: Maybe Text -- ^ Exchange or venue associated with the observation.
+      , tradeConditions :: Maybe TradeConditions -- ^ Condition codes supplied with the observation.
+      , tradeTape :: Maybe Text -- ^ Reporting tape code.
+      , tradeTakerSide :: Maybe Text -- ^ Side that took liquidity.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON Trade where
   parseJSON = withObject "Trade" $ \o ->
@@ -206,17 +259,20 @@ instance FromJSON Trade where
           <*> o .:? "z" <*> o .:? "tks"
 
 -- | Legacy bid and ask with fractional sizes and optional venue details.
-data Quote = Quote
-  { quoteTime :: UTCTime
-  , quoteAskPrice :: Scientific
-  , quoteAskSize :: Scientific
-  , quoteBidPrice :: Scientific
-  , quoteBidSize :: Scientific
-  , quoteAskExchange :: Maybe Text
-  , quoteBidExchange :: Maybe Text
-  , quoteConditions :: Maybe TradeConditions
-  , quoteTape :: Maybe Text
-  } deriving (Eq, Show)
+data Quote
+  = -- | One bid and ask observation.
+    Quote
+      { quoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , quoteAskPrice :: Scientific -- ^ Quoted selling price.
+      , quoteAskSize :: Scientific -- ^ Quantity available at the ask in feed units.
+      , quoteBidPrice :: Scientific -- ^ Quoted buying price.
+      , quoteBidSize :: Scientific -- ^ Quantity available at the bid in feed units.
+      , quoteAskExchange :: Maybe Text -- ^ Venue quoting the ask.
+      , quoteBidExchange :: Maybe Text -- ^ Venue quoting the bid.
+      , quoteConditions :: Maybe TradeConditions -- ^ Condition codes supplied with the observation.
+      , quoteTape :: Maybe Text -- ^ Reporting tape code.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON Quote where
   parseJSON = withObject "Quote" $ \o ->

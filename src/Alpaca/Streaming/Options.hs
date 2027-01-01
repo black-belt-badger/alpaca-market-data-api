@@ -40,31 +40,39 @@ optionTime fields = do
   instant <- timestamp fields
   either (fail . Text.unpack) (const (pure instant)) (timeText instant)
 
-data OptionTrade = OptionTrade
-  { optionTradeSymbol :: Text
-  , optionTradeTime :: UTCTime
-  , optionTradePrice :: Scientific
-  , optionTradeSize :: Integer
-  , optionTradeExchange :: Text
-  , optionTradeCondition :: Text
-  } deriving (Eq, Show)
+-- | Option execution decoded from the binary feed. Size counts contracts.
+data OptionTrade
+  = -- | One reported contract execution.
+    OptionTrade
+      { optionTradeSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , optionTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , optionTradePrice :: Scientific -- ^ Execution price.
+      , optionTradeSize :: Integer -- ^ Quantity executed in the trade.
+      , optionTradeExchange :: Text -- ^ Exchange or venue associated with the observation.
+      , optionTradeCondition :: Text -- ^ Condition code supplied by the feed.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON OptionTrade where
   parseJSON = withObject "OptionTrade" $ \o ->
     OptionTrade <$> eventSymbol o <*> optionTime o <*> nonNegative o "p"
       <*> nonNegative o "s" <*> o .: "x" <*> o .: "c"
 
-data OptionQuote = OptionQuote
-  { optionQuoteSymbol :: Text
-  , optionQuoteTime :: UTCTime
-  , optionQuoteBidExchange :: Text
-  , optionQuoteBidPrice :: Scientific
-  , optionQuoteBidSize :: Integer
-  , optionQuoteAskExchange :: Text
-  , optionQuoteAskPrice :: Scientific
-  , optionQuoteAskSize :: Integer
-  , optionQuoteCondition :: Text
-  } deriving (Eq, Show)
+-- | Two-sided contract quote with the venue and size of each side.
+data OptionQuote
+  = -- | Quote for one option contract.
+    OptionQuote
+      { optionQuoteSymbol :: Text -- ^ Provider symbol identifying the instrument.
+      , optionQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , optionQuoteBidExchange :: Text -- ^ Venue quoting the bid.
+      , optionQuoteBidPrice :: Scientific -- ^ Quoted buying price.
+      , optionQuoteBidSize :: Integer -- ^ Quantity available at the bid in feed units.
+      , optionQuoteAskExchange :: Text -- ^ Venue quoting the ask.
+      , optionQuoteAskPrice :: Scientific -- ^ Quoted selling price.
+      , optionQuoteAskSize :: Integer -- ^ Quantity available at the ask in feed units.
+      , optionQuoteCondition :: Text -- ^ Condition code supplied by the feed.
+      }
+  deriving (Eq, Show)
 
 instance FromJSON OptionQuote where
   parseJSON = withObject "OptionQuote" $ \o ->
@@ -75,10 +83,10 @@ instance FromJSON OptionQuote where
 -- | Keep unknown MessagePack event fields as a parsed JSON-shaped Value.
 -- This is structural preservation, not original wire bytes or float bits.
 data OptionMessage
-  = OptionTradeEvent OptionTrade Value
-  | OptionQuoteEvent OptionQuote Value
-  | OptionControl StreamMessage
-  | OptionUnknown Text Value
+  = OptionTradeEvent OptionTrade Value -- ^ Option execution and original parsed value.
+  | OptionQuoteEvent OptionQuote Value -- ^ Option quote and original parsed value.
+  | OptionControl StreamMessage -- ^ Session notice on the option connection.
+  | OptionUnknown Text Value -- ^ Unrecognized option tag and parsed value.
   deriving (Eq, Show)
 
 -- | One MessagePack frame encodes an array of event maps, exactly as for

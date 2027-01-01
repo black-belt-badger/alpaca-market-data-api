@@ -62,7 +62,10 @@ optionTrades q = history "trades" (fromMarketQuery q) Nothing
 
 -- | The free 'Indicative' feed has modified quotes and delayed trades.
 -- 'Opra' requires entitlement. Omitting the feed leaves selection to Alpaca.
-data OptionFeed = Indicative | Opra deriving (Eq, Show)
+data OptionFeed
+  = Indicative -- ^ Indicative options data available on Basic.
+  | Opra -- ^ Official options feed requiring entitlement.
+  deriving (Eq, Show)
 
 feedText :: OptionFeed -> Text
 feedText Indicative = "indicative"
@@ -83,12 +86,15 @@ optionLatestTrades = latest "trades"
 
 -- | Filters common to snapshots and chains. The inclusive update bound
 -- applies to either tick. The limit is 1–1,000 per page, default 100.
-data SnapshotQuery = SnapshotQuery
-  { snapshotFeed :: Maybe OptionFeed
-  , snapshotUpdatedSince :: Maybe Bound
-  , snapshotLimit :: Maybe Int
-  , snapshotPageToken :: Maybe PageToken
-  } deriving (Eq, Show)
+data SnapshotQuery
+  = -- | Page and feed filters shared by chain and snapshot requests.
+    SnapshotQuery
+      { snapshotFeed :: Maybe OptionFeed -- ^ Options feed for this query. An explicit feed still requires access.
+      , snapshotUpdatedSince :: Maybe Bound -- ^ Return observations meeting the update cutoff.
+      , snapshotLimit :: Maybe Int -- ^ Maximum results requested per page, subject to the route limit.
+      , snapshotPageToken :: Maybe PageToken -- ^ Cursor from the preceding snapshot response.
+      }
+  deriving (Eq, Show)
 
 -- | Omit optional parameters. Set 'snapshotFeed' explicitly for Basic.
 defaultSnapshotQuery :: SnapshotQuery
@@ -119,19 +125,25 @@ optionSnapshots contracts q = do
   pure $ options ["snapshots"] (("symbols",symbols) : params)
 
 -- | Restrict a chain to calls or puts.
-data OptionType = Call | Put deriving (Eq, Show)
+data OptionType
+  = Call -- ^ Select call options.
+  | Put -- ^ Select put options.
+  deriving (Eq, Show)
 
 -- | Chain-only filters. Strike and expiration ranges include both ends.
 -- An exact expiration must satisfy any supplied range.
-data ChainFilters = ChainFilters
-  { chainType :: Maybe OptionType
-  , strikePriceGte :: Maybe Scientific
-  , strikePriceLte :: Maybe Scientific
-  , expirationDate :: Maybe Day
-  , expirationDateGte :: Maybe Day
-  , expirationDateLte :: Maybe Day
-  , rootSymbol :: Maybe Text
-  } deriving (Eq, Show)
+data ChainFilters
+  = -- | Narrow the contract set for one underlying.
+    ChainFilters
+      { chainType :: Maybe OptionType -- ^ Restrict the chain to calls or puts.
+      , strikePriceGte :: Maybe Scientific -- ^ Inclusive minimum strike price.
+      , strikePriceLte :: Maybe Scientific -- ^ Inclusive maximum strike price.
+      , expirationDate :: Maybe Day -- ^ Exact contract expiry date.
+      , expirationDateGte :: Maybe Day -- ^ Earliest included expiry date.
+      , expirationDateLte :: Maybe Day -- ^ Latest included expiry date.
+      , rootSymbol :: Maybe Text -- ^ Option root to match.
+      }
+  deriving (Eq, Show)
 
 -- | No restrictions beyond the underlying and t'SnapshotQuery'.
 defaultChainFilters :: ChainFilters
@@ -165,7 +177,10 @@ optionChain underlying q filters = do
     typeText Put = "put"
 
 -- | Conditions are specific to the tick type. Option lookups take no tape.
-data OptionTick = OptionTradeTick | OptionQuoteTick deriving (Eq, Show)
+data OptionTick
+  = OptionTradeTick -- ^ Request trade condition metadata.
+  | OptionQuoteTick -- ^ Request quote condition metadata.
+  deriving (Eq, Show)
 
 -- | Condition code descriptions for trades or quotes.
 optionMetaConditions :: OptionTick -> Endpoint () OptionConditions
@@ -180,22 +195,35 @@ optionMetaExchanges :: Endpoint () OptionExchanges
 optionMetaExchanges = options ["meta","exchanges"] []
 
 -- | Bare map from a case-sensitive condition code to its description.
-newtype OptionConditions = OptionConditions { optionConditions :: Map Text Text } deriving (Eq, Show)
+newtype OptionConditions
+  = -- | Map option condition codes to descriptions.
+    OptionConditions
+      { optionConditions :: Map Text Text -- ^ Descriptions keyed by option condition code.
+      }
+  deriving (Eq, Show)
 instance FromJSON OptionConditions where
   parseJSON value = OptionConditions <$> parseJSON value
 
 -- | Bare map from a case-sensitive exchange code to the venue name.
-newtype OptionExchanges = OptionExchanges { optionExchanges :: Map Text Text } deriving (Eq, Show)
+newtype OptionExchanges
+  = -- | Map option venue codes to descriptions.
+    OptionExchanges
+      { optionExchanges :: Map Text Text -- ^ Descriptions keyed by option venue code.
+      }
+  deriving (Eq, Show)
 instance FromJSON OptionExchanges where
   parseJSON value = OptionExchanges <$> parseJSON value
 
 -- | History by contract, with optional currency. Supply 'optionPageToken'
 -- to 'nextHistoryPage' even when the map is empty.
-data OptionPage a = OptionPage
-  { optionRows :: Map Text [a]
-  , optionPageToken :: Maybe PageToken
-  , optionCurrency :: Maybe Text
-  } deriving (Eq, Show)
+data OptionPage a
+  = -- | Historical rows indexed by contract.
+    OptionPage
+      { optionRows :: Map Text [a] -- ^ Returned observations in provider order.
+      , optionPageToken :: Maybe PageToken -- ^ Opaque cursor for the next request with the same filters.
+      , optionCurrency :: Maybe Text -- ^ Currency code accompanying the amounts.
+      }
+  deriving (Eq, Show)
 
 parsePage :: FromJSON a => Key -> Value -> Parser (OptionPage a)
 parsePage key = withObject "OptionPage" $ \o ->
@@ -207,84 +235,110 @@ instance FromJSON (OptionPage OptionTrade) where
   parseJSON = parsePage "trades"
 
 -- | One tick per returned contract. Unavailable contracts may be omitted.
-newtype OptionLatest a = OptionLatest { optionValues :: Map Text a } deriving (Eq, Show)
+newtype OptionLatest a
+  = -- | Most recent observation per returned contract.
+    OptionLatest
+      { optionValues :: Map Text a -- ^ Latest observations by contract symbol.
+      }
+  deriving (Eq, Show)
 instance FromJSON (OptionLatest OptionQuote) where
   parseJSON = withObject "OptionLatestQuotes" $ \o -> OptionLatest <$> o .: "quotes"
 instance FromJSON (OptionLatest OptionTrade) where
   parseJSON = withObject "OptionLatestTrades" $ \o -> OptionLatest <$> o .: "trades"
 
 -- | Both snapshots and chains wrap their contract map and require a cursor.
-data OptionSnapshots = OptionSnapshots
-  { optionSnapshotMap :: Map Text OptionSnapshot
-  , optionNextToken :: Maybe PageToken
-  } deriving (Eq, Show)
+data OptionSnapshots
+  = -- | Contract snapshots with an optional continuation.
+    OptionSnapshots
+      { optionSnapshotMap :: Map Text OptionSnapshot -- ^ Snapshots indexed by contract symbol.
+      , optionNextToken :: Maybe PageToken -- ^ Continuation cursor, absent when the result is complete.
+      }
+  deriving (Eq, Show)
 instance FromJSON OptionSnapshots where
   parseJSON = withObject "OptionSnapshots" $ \o -> OptionSnapshots <$> o .: "snapshots" <*> cursor o
 
 -- | Volume and trade count are integral. The timestamp starts the interval.
-data OptionBar = OptionBar
-  { optionBarTime :: UTCTime
-  , optionBarOpen :: Scientific
-  , optionBarHigh :: Scientific
-  , optionBarLow :: Scientific
-  , optionBarClose :: Scientific
-  , optionBarVolume :: Int64
-  , optionBarTradeCount :: Int64
-  , optionBarVwap :: Scientific
-  } deriving (Eq, Show)
+data OptionBar
+  = -- | Aggregate option trades for one interval.
+    OptionBar
+      { optionBarTime :: UTCTime -- ^ Start of this bar in UTC.
+      , optionBarOpen :: Scientific -- ^ First price in the interval.
+      , optionBarHigh :: Scientific -- ^ Highest price in the interval.
+      , optionBarLow :: Scientific -- ^ Lowest price in the interval.
+      , optionBarClose :: Scientific -- ^ Last price in the interval.
+      , optionBarVolume :: Int64 -- ^ Traded volume as reported for the instrument.
+      , optionBarTradeCount :: Int64 -- ^ Number of reported trades.
+      , optionBarVwap :: Scientific -- ^ Volume-weighted average price for the interval.
+      }
+  deriving (Eq, Show)
 instance FromJSON OptionBar where
   parseJSON = withObject "OptionBar" $ \o ->
     OptionBar <$> timestamp o <*> o .: "o" <*> o .: "h" <*> o .: "l"
               <*> o .: "c" <*> o .: "v" <*> o .: "n" <*> o .: "vw"
 
 -- | Each option trade carries a single condition string.
-data OptionTrade = OptionTrade
-  { optionTradeTime :: UTCTime
-  , optionTradeExchange :: Text
-  , optionTradePrice :: Scientific
-  , optionTradeSize :: Word32
-  , optionTradeCondition :: Text
-  } deriving (Eq, Show)
+data OptionTrade
+  = -- | One reported contract execution.
+    OptionTrade
+      { optionTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , optionTradeExchange :: Text -- ^ Exchange or venue associated with the observation.
+      , optionTradePrice :: Scientific -- ^ Execution price.
+      , optionTradeSize :: Word32 -- ^ Quantity executed in the trade.
+      , optionTradeCondition :: Text -- ^ Condition code supplied by the feed.
+      }
+  deriving (Eq, Show)
 instance FromJSON OptionTrade where
   parseJSON = withObject "OptionTrade" $ \o ->
     OptionTrade <$> timestamp o <*> o .: "x" <*> o .: "p" <*> o .: "s" <*> o .: "c"
 
 -- | Best bid and ask, with a venue for each side and one condition string.
-data OptionQuote = OptionQuote
-  { optionQuoteTime :: UTCTime
-  , optionBidExchange :: Text
-  , optionBidPrice :: Scientific
-  , optionBidSize :: Word32
-  , optionAskExchange :: Text
-  , optionAskPrice :: Scientific
-  , optionAskSize :: Word32
-  , optionQuoteCondition :: Text
-  } deriving (Eq, Show)
+data OptionQuote
+  = -- | Quote for one option contract.
+    OptionQuote
+      { optionQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , optionBidExchange :: Text -- ^ Venue quoting the bid.
+      , optionBidPrice :: Scientific -- ^ Quoted buying price.
+      , optionBidSize :: Word32 -- ^ Quantity available at the bid in feed units.
+      , optionAskExchange :: Text -- ^ Venue quoting the ask.
+      , optionAskPrice :: Scientific -- ^ Quoted selling price.
+      , optionAskSize :: Word32 -- ^ Quantity available at the ask in feed units.
+      , optionQuoteCondition :: Text -- ^ Condition code supplied by the feed.
+      }
+  deriving (Eq, Show)
 instance FromJSON OptionQuote where
   parseJSON = withObject "OptionQuote" $ \o ->
     OptionQuote <$> timestamp o <*> o .: "bx" <*> o .: "bp" <*> o .: "bs"
                 <*> o .: "ax" <*> o .: "ap" <*> o .: "as" <*> o .: "c"
 
 -- | When Greeks are reported all five sensitivities are required.
-data Greeks = Greeks
-  { delta :: Scientific, gamma :: Scientific, theta :: Scientific
-  , vega :: Scientific, rho :: Scientific
-  } deriving (Eq, Show)
+data Greeks
+  = -- | Sensitivities supplied with an option snapshot.
+    Greeks
+      { delta :: Scientific -- ^ Price sensitivity to the underlying price.
+      , gamma :: Scientific -- ^ Sensitivity of delta to the underlying price.
+      , theta :: Scientific -- ^ Price sensitivity to time decay.
+      , vega :: Scientific -- ^ Price sensitivity to implied volatility.
+      , rho :: Scientific -- ^ Price sensitivity to interest rates.
+      }
+  deriving (Eq, Show)
 instance FromJSON Greeks where
   parseJSON = withObject "Greeks" $ \o ->
     Greeks <$> o .: "delta" <*> o .: "gamma" <*> o .: "theta" <*> o .: "vega" <*> o .: "rho"
 
 -- | Every component is independently optional, including implied volatility.
 -- Explicit nulls are invalid. An empty object is a valid snapshot.
-data OptionSnapshot = OptionSnapshot
-  { optionLatestTrade :: Maybe OptionTrade
-  , optionLatestQuote :: Maybe OptionQuote
-  , optionMinuteBar :: Maybe OptionBar
-  , optionDailyBar :: Maybe OptionBar
-  , optionPrevDailyBar :: Maybe OptionBar
-  , optionGreeks :: Maybe Greeks
-  , impliedVolatility :: Maybe Scientific
-  } deriving (Eq, Show)
+data OptionSnapshot
+  = -- | Available observations and risk measures for one contract.
+    OptionSnapshot
+      { optionLatestTrade :: Maybe OptionTrade -- ^ Most recent available trade.
+      , optionLatestQuote :: Maybe OptionQuote -- ^ Most recent available quote.
+      , optionMinuteBar :: Maybe OptionBar -- ^ Most recent available one-minute bar.
+      , optionDailyBar :: Maybe OptionBar -- ^ Available daily bar.
+      , optionPrevDailyBar :: Maybe OptionBar -- ^ Previous trading day's bar.
+      , optionGreeks :: Maybe Greeks -- ^ Risk sensitivities, when supplied.
+      , impliedVolatility :: Maybe Scientific -- ^ Volatility implied by the option price, as supplied.
+      }
+  deriving (Eq, Show)
 instance FromJSON OptionSnapshot where
   parseJSON = withObject "OptionSnapshot" $ \o ->
     OptionSnapshot <$> o .:! "latestTrade" <*> o .:! "latestQuote" <*> o .:! "minuteBar"
