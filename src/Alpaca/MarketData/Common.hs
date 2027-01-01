@@ -236,11 +236,14 @@ instance FromJSON QuotesPage where
 
 -- | Legacy aggregate shared across asset classes. The trade count and
 -- volume-weighted average price can be omitted on this interface.
--- A zero-trade crypto bar can use quote midpoints. Its OHLC values
--- are insufficient evidence of an execution.
+-- Crypto bars can combine quote midpoints and trades. Even with positive
+-- volume, highs and lows need not be execution prices.
 -- Stock and option aggregation rules can select different trades for
 -- open and close, high and low, and volume. A print can add volume
 -- without changing any price, as with an odd-lot stock trade.
+-- Legacy rows use Aeson's timestamp parser directly. Missing and null
+-- optional fields both give 'Nothing'. Typed stock, crypto and option
+-- rows instead check RFC 3339 fractions to nine digits and can reject null.
 data Bar
   = -- | Prices and volume over one interval.
     Bar
@@ -270,6 +273,9 @@ instance FromJSON TradeConditions where
 
 -- | Legacy print with optional metadata for different asset classes.
 -- Use the family-specific builders to enforce required IDs or exchanges.
+-- Legacy rows use Aeson's timestamp parser directly. Missing and null
+-- optional fields both give 'Nothing'. Typed stock, crypto and option
+-- rows instead check RFC 3339 fractions to nine digits and can reject null.
 data Trade
   = -- | A single execution with feed-specific metadata.
     Trade
@@ -291,6 +297,9 @@ instance FromJSON Trade where
           <*> o .:? "z" <*> o .:? "tks"
 
 -- | Legacy bid and ask with fractional sizes and optional venue details.
+-- Legacy rows use Aeson's timestamp parser directly. Missing and null
+-- optional fields both give 'Nothing'. Typed stock, crypto and option
+-- rows instead check RFC 3339 fractions to nine digits and can reject null.
 data Quote
   = -- | One bid and ask observation.
     Quote

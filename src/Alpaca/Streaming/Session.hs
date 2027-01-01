@@ -108,7 +108,7 @@ data ProtocolProblem
 -- | Advice to the caller. The pure session schedules no waits or network requests.
 data RetryDisposition
   = RetryWithBackoff -- ^ Consider reconnecting after a delay.
-  | FixRequestOrEntitlement -- ^ Correct configuration or access before another attempt.
+  | FixRequestOrEntitlement -- ^ Investigate the cause before retrying. This is local advice.
   | UnknownDisposition -- ^ The caller must decide how to handle the unfamiliar code.
   deriving (Eq, Show)
 
@@ -134,7 +134,8 @@ classifyProtocolError code = case code of
 -- | A recommendation to the runtime, never an automatic retry policy.
 -- Only slow consumers (407) and provider errors classified as 500 advise
 -- backoff. Unknown codes leave the decision open. Other classified codes
--- require a request or entitlement fix.
+-- map to 'FixRequestOrEntitlement' as a local precaution. Timeouts
+-- and connection quotas can clear without a change of entitlement.
 retryDisposition :: ProtocolProblem -> RetryDisposition
 retryDisposition SlowConsumer = RetryWithBackoff
 retryDisposition ProviderInternalError = RetryWithBackoff
@@ -155,6 +156,9 @@ authenticationTimedOut elapsed phase =
 -- While awaiting welcome or authentication, a provider error returns
 -- 'Right' with a 'SessionRejected' phase (402 means invalid credentials).
 -- Check that phase before proceeding. Unexpected messages return 'Left'.
+-- This low-level phase check does not track whether authentication
+-- was sent or whether the deadline expired. For both checks use
+-- @receiveFrame@ from "Alpaca.Streaming.WebSocket" with elapsed time.
 advanceSession :: SessionPhase -> StreamMessage -> Either Text SessionPhase
 advanceSession phase message = case (phase, message) of
   (AwaitingWelcome, StreamSuccess "connected") -> Right AwaitingAuthentication

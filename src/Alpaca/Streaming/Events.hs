@@ -217,6 +217,9 @@ instance FromJSON MarketBar where
       <*> pure count <*> pure vwap <*> timestamp o
 
 -- | Original and corrected trade details. Use both identities to reconcile a prior print.
+-- Event symbols must be nonempty and cannot contain whitespace, controls
+-- or commas or equal the wildcard. Optional fields reject explicit null.
+-- Negative sizes or prices reject the batch.
 data StockCorrection
   = -- | Link the original and revised execution details.
     StockCorrection
@@ -244,6 +247,9 @@ instance FromJSON StockCorrection where
 
 -- | Automatic with stock trades. The action is @C@ for cancellation
 -- or @E@ for a trade error.
+-- Event symbols must be nonempty and cannot contain whitespace, controls
+-- or commas or equal the wildcard. Optional fields reject explicit null.
+-- Negative sizes or prices reject the batch.
 data StockCancelError
   = -- | Identify the trade affected by the cancel or error code.
     StockCancelError
@@ -267,6 +273,8 @@ instance FromJSON StockCancelError where
       <*> timestamp o <*> o .:! "x" <*> o .:! "z"
 
 -- | Trading status and reason codes with the accompanying provider text.
+-- Event symbols must be nonempty and cannot contain whitespace, controls
+-- or commas or equal the wildcard. Optional fields reject explicit null.
 data StockStatus
   = -- | Status and reason from the trading venue.
     StockStatus
@@ -287,6 +295,9 @@ instance FromJSON StockStatus where
       <*> o .:! "z"
 
 -- | Limit-up and limit-down price bands at the reported UTC instant.
+-- Event symbols must be nonempty and cannot contain whitespace, controls
+-- or commas or equal the wildcard. Optional fields reject explicit null.
+-- Negative prices reject the batch.
 data StockLuld
   = -- | Published price limits and indicator.
     StockLuld
@@ -305,6 +316,9 @@ instance FromJSON StockLuld where
       <*> o .: "i" <*> timestamp o <*> o .:! "z"
 
 -- | An explicit stock order imbalance, independent of trading status.
+-- Event symbols must be nonempty and cannot contain whitespace, controls
+-- or commas or equal the wildcard.
+-- Negative prices reject the batch.
 data StockImbalance
   = -- | Reported imbalance price and tape.
     StockImbalance
@@ -435,6 +449,9 @@ data Orderbook = Orderbook
 -- deletes it. A negative price or quantity, or a symbol different from
 -- the previous book, returns 'Left' even on reset. Without a previous book,
 -- only an explicit reset can start one.
+-- After a disconnect or @PossibleGap@ discard the old book and wait
+-- for an explicit reset. A same-symbol delta can otherwise be applied to
+-- stale levels. The session does not track the book or check freshness.
 applyOrderbook :: Maybe Orderbook -> CryptoOrderbook -> Either Text Orderbook
 applyOrderbook previous update = do
   let symbol = orderbookSymbol update

@@ -165,8 +165,8 @@ instance FromJSON (CryptoLatest CryptoSnapshot) where
   parseJSON = parseLatest "snapshots"
 
 -- | A midpoint-derived bar can have zero trades. Volume can be fractional.
--- A zero-trade crypto bar can use quote midpoints. Its OHLC values
--- are insufficient evidence of an execution.
+-- Crypto bars can combine quote midpoints and trades. Even with positive
+-- volume, highs and lows need not be execution prices.
 -- These REST fields accept negative numbers within their types. Decoding
 -- alone does not establish nonnegative OHLC, volume, count or VWAP.
 data CryptoBar

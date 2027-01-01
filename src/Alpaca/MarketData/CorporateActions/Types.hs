@@ -342,11 +342,17 @@ data Source = Rest | Stream deriving Eq
 
 -- | Decode one member of a REST group. REST permits missing CUSIPs
 -- and ex-dates even for processed actions.
+-- Optional dates and identifiers may be absent but explicit null fails.
+-- Both decoders require at least one capital-gains rate. Unknown keys
+-- in a reorganization stock movement fail on SSE and are allowed on REST.
 parseRestAction :: ActionType -> Value -> Parser (CorporateAction Scientific)
 parseRestAction = parseAction Rest
 
 -- | Decode the @ca@ object belonging to a known SSE discriminator.
 -- Required stream fields must be present even on deletions.
+-- Optional dates and identifiers may be absent but explicit null fails.
+-- Both decoders require at least one capital-gains rate. Unknown keys
+-- in a reorganization stock movement fail on SSE and are allowed on REST.
 parseStreamAction :: ActionType -> Value -> Parser (CorporateAction Decimal)
 parseStreamAction = parseAction Stream
 

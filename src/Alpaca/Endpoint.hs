@@ -59,6 +59,9 @@ encodedBody endpoint = case endpointBody endpoint of
   JsonBody body -> Just (encode body)
 
 -- | Raw JSON parsing without HTTP status checks, for fixtures and pure callers.
+-- Ignore the whole endpoint, including 'EmptyResponse'. Reject duplicate
+-- JSON object keys before typed decoding. Use 'decodeHttpResponse' to
+-- enforce the configured status and body contract.
 decodeResponse :: FromJSON response
                => Endpoint request response -> BS.ByteString -> Either String response
 decodeResponse _ = decodeUniqueJson

@@ -184,7 +184,7 @@ data ActionEvent
   = -- | One emission with its own identity and a corporate action payload.
     ActionEvent
       { eventId :: EventId -- ^ Unique identifier of this emission, distinct from the action ID.
-      , emittedAt :: UTCTime -- ^ UTC time of this emission.
+      , emittedAt :: UTCTime -- ^ Emission time in UTC. RFC 3339 fractions are truncated after twelve digits.
       , mutation :: Mutation -- ^ Whether this emission inserts, revises or removes an action.
       , eventRegion :: EventRegion -- ^ Region reported for this emission.
       , eventType :: ActionType -- ^ Action category reported on the wire.

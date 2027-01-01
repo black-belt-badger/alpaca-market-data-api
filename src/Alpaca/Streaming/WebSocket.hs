@@ -74,7 +74,7 @@ data SessionEvent
   | Acknowledged -- ^ The provider confirmed the subscription snapshot.
   | UpdateRejected ProtocolProblem -- ^ A subscription change failed.
   | SessionFailed ProtocolProblem -- ^ The session failed with a protocol error.
-  | PossibleGap -- ^ Reconnection may have lost updates.
+  | PossibleGap -- ^ Updates may be missing. Discard local books and require a fresh reset.
   | DataEvent Delivery Payload Value -- ^ Delivery classification, decoded payload and original parsed value.
   | UnknownEvent Text Value -- ^ A new tag with its parsed payload.
   deriving (Eq, Show)

@@ -121,6 +121,7 @@ instance FromJSON StockQuote where
                <*> o .: "ax" <*> o .: "ap" <*> o .: "as" <*> o .: "c" <*> o .: "z"
 
 -- | A single auction print. Its condition is one code and its size can be absent.
+-- An explicit null size fails. Omit the field for an unavailable size.
 data Auction
   = -- | One opening or closing auction print.
     Auction
