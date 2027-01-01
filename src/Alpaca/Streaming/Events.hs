@@ -92,6 +92,7 @@ instance FromJSON StockTrade where
 
 -- | Execution for a currency pair. Sizes may be fractional.
 -- The taker side may be missing. Explicit null fails.
+-- Any supplied text is preserved, including unfamiliar taker-side labels.
 data CryptoTrade
   = -- | One execution with its taker side.
     CryptoTrade

@@ -106,7 +106,7 @@ data CorporateAction amount
     CorporateAction
       { actionId :: ActionId -- ^ Identifier shared by revisions of a corporate action.
       , processDate :: Day -- ^ Processing day, distinct from the ex-date.
-      , actionCurrency :: Maybe Text -- ^ Currency code accompanying the amounts.
+      , actionCurrency :: Maybe Text -- ^ Separate currency field. An empty value does not establish a denomination.
       , actionDetails :: ActionDetails amount -- ^ Variant-specific terms of the action.
       }
   deriving (Eq, Show)
@@ -142,7 +142,7 @@ data PaymentDates
       }
   deriving (Eq, Show)
 
--- | At least one leg is present. The combined case gives long then short.
+-- | SSE capital-gains payments are per share. At least one leg is present. The combined case gives long then short.
 data GainRates a
   = LongTerm a -- ^ Long-term component only.
   | ShortTerm a -- ^ Short-term component only.
@@ -173,7 +173,9 @@ instance FromJSON LotteryType where
     "supplemental" -> pure Supplemental
     _ -> fail "unknown lottery type"
 
--- | Match on the constructor before accessing a variant's fields.
+-- | Match on the constructor before accessing variant fields.
+-- SSE units below follow the stream schema. The REST schema gives less
+-- detail. Check the action terms and currency before using a cash rate.
 -- Amounts are 'Scientific' for REST and 'Decimal' for the stream.
 -- An incomplete REST action can omit its ex-date or a CUSIP. The
 -- corresponding required fields are checked on stream mutations.
@@ -186,7 +188,7 @@ data ActionDetails a
       , gainRates :: GainRates a -- ^ Long-term or short-term components, or both.
       }
   | -- | Cash paid to holders of the security.
-    -- The schema gives no currency or multiplier for the cash rate.
+    -- SSE rate is cash per share held.
     CashDividend
       { security :: Security -- ^ Security affected by this action.
       , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
@@ -199,7 +201,7 @@ data ActionDetails a
       , dueBillOff :: Maybe Day -- ^ End of the due bill period.
       }
   | -- | Cash consideration for the acquired security.
-    -- Confirm the cash rate currency and basis in the merger terms.
+    -- SSE rate is cash per acquired share.
     CashMerger
       { acquiree :: Security -- ^ Security being acquired.
       , buyerSymbol :: Maybe Text -- ^ Buyer symbol, when known.
@@ -229,14 +231,14 @@ data ActionDetails a
       , callCusip :: Maybe Text -- ^ CUSIP of the identified security when available.
       , callIsin :: Maybe Text -- ^ ISIN of the identified security when available.
       , payments :: PaymentDates -- ^ Available record and payment dates.
-      , callPrice :: Maybe a -- ^ Redemption price for the call.
-      , dividendRate :: Maybe a -- ^ Applicable dividend rate.
+      , callPrice :: Maybe a -- ^ SSE price paid per called share.
+      , dividendRate :: Maybe a -- ^ Dividend rate associated with the called shares.
       , lotteryType :: Maybe LotteryType -- ^ Drawing used for allocation.
       , lotteryDate :: Maybe Day -- ^ Date of the allocation drawing.
       , resultsPublicationDate :: Maybe Day -- ^ Publication date for the drawing results.
       }
   | -- | A security redeemed at the supplied rate.
-    -- The wire rate gives no currency or par-value basis.
+    -- SSE rate is cash per redeemed share.
     Redemption
       { security :: Security -- ^ Security affected by this action.
       , rate :: a -- ^ Action-specific rate. See the constructor for its basis.
@@ -247,7 +249,7 @@ data ActionDetails a
       { security :: Security -- ^ Security affected by this action.
       , effectiveDate :: Day -- ^ Day on which the change takes effect.
       , payable :: Maybe Day -- ^ Date consideration is payable, if known.
-      , reorganizationCash :: Maybe a -- ^ Cash component of the reorganization.
+      , reorganizationCash :: Maybe a -- ^ SSE cash paid per source share.
       , stockMovements :: Maybe [Allocation a] -- ^ Securities and ratios in the reorganization.
       }
   | -- | Share conversion in a reverse split.
@@ -262,7 +264,7 @@ data ActionDetails a
       , payments :: PaymentDates -- ^ Available record and payment dates.
       }
   | -- | Rights issued to holders of the source security.
-    -- Confirm the rights rate basis in the distribution terms.
+    -- SSE rate is rights per source share.
     RightsDistribution
       { sourceSecurity :: Security -- ^ Security giving rise to the distribution.
       , newSecurity :: Security -- ^ Security after the change.
@@ -288,7 +290,7 @@ data ActionDetails a
       , acquirerRate :: a -- ^ Acquirer units in the merger ratio.
       , acquiree :: Security -- ^ Security being acquired.
       , acquireeRate :: a -- ^ Acquiree units in the merger ratio.
-      , cashRate :: a -- ^ Cash component of the merger.
+      , cashRate :: a -- ^ SSE extra cash per acquired share.
       , effectiveDate :: Day -- ^ Day on which the change takes effect.
       , payable :: Maybe Day -- ^ Date consideration is payable, if known.
       }

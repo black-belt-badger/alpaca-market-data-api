@@ -175,6 +175,7 @@ instance FromJSON CryptoBar where
               <*> o .: "c" <*> o .: "v" <*> o .: "n" <*> o .: "vw"
 
 -- | Buyer (@B@), seller (@S@) or explicitly unknown (@-@).
+-- Other labels fail the REST trade row. The stream retains unfamiliar text.
 data TakerSide
   = Buyer -- ^ The buyer took liquidity.
   | Seller -- ^ The seller took liquidity.

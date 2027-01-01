@@ -153,7 +153,8 @@ converged _ = False
 --       if events == [expected] then proceed updated else Right (updated, events)
 -- @
 -- A lone wildcard on Kalshi can pass local validation. The provider
--- rejects it with code 405. Choose explicit contract symbols.
+-- rejects it with code 405 when the subscription has a symbol limit.
+-- Choose explicit contract symbols.
 newSession :: StreamFeed -> [(StreamChannel, [Text])] -> Either Text BasicSession
 newSession feed channels = do
   unless (feed == StreamTest || feed `elem` basicProductionFeeds) $

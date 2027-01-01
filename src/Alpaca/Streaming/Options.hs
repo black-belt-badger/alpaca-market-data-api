@@ -82,6 +82,10 @@ instance FromJSON OptionQuote where
 
 -- | Keep unknown MessagePack event fields as a parsed JSON-shaped Value.
 -- This is structural preservation, not original wire bytes or float bits.
+-- Only supported values survive decoding. Even an unknown field fails
+-- the batch if it contains binary data, a non-finite float, duplicate or
+-- non-text map keys, or an unsupported extension. Timestamp extensions
+-- are accepted only in the top-level event time field @t@.
 data OptionMessage
   = OptionTradeEvent OptionTrade Value -- ^ Option execution and original parsed value.
   | OptionQuoteEvent OptionQuote Value -- ^ Option quote and original parsed value.
@@ -97,6 +101,8 @@ data OptionMessage
 -- on RFC 3339 input. The normalized UTC year must be 0000–9999.
 -- An unsupported feed, malformed binary input or invalid known row
 -- returns 'Left' without a partial batch.
+-- See 'OptionMessage' for unsupported values, including in extra fields.
+-- Nesting deeper than 64 is rejected.
 decodeOptionFrame :: StreamFeed -> ByteString.ByteString -> Either String [OptionMessage]
 decodeOptionFrame feed input
   | not (optionFeed feed) = Left "option MessagePack requires OPRA or indicative feed"

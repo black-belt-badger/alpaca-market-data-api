@@ -331,7 +331,7 @@ data EventFilters
   = -- | Restrict parent series and control nested contracts.
     EventFilters
       { eventSeries :: [Text] -- ^ Restrict events to these series.
-      , hasOpenContracts :: Maybe Bool -- ^ Select events by whether contracts remain open.
+      , hasOpenContracts :: Maybe Bool -- ^ True restricts results to events with open contracts. False does not promise closed-only results.
       , includeContracts :: Maybe Bool -- ^ Request embedded contracts in each event.
       }
   deriving (Eq, Show)
@@ -502,13 +502,13 @@ data Contract
       , contractTitle :: Text -- ^ Display title supplied by the provider.
       , contractCategories :: [Text] -- ^ Categories associated with this entry.
       , contractTags :: [Text] -- ^ Provider classification tags.
-      , canCloseEarly :: Bool -- ^ Provider's @can_close_early@ flag. The US schema describes early settlement. Use separate time fields for actual outcomes.
+      , canCloseEarly :: Bool -- ^ Provider's @can_close_early@ flag. The contract may settle before the scheduled window. See 'settlementTime' for a reported settlement.
       , contractCurrency :: Text -- ^ Currency code accompanying the amounts.
       , contractUpdatedAt :: UTCTime -- ^ Last revision time in UTC. RFC 3339, fraction truncated after twelve digits.
       , contractSubtitle :: Maybe Text -- ^ Additional title text when supplied.
       , exchangeStatus :: Maybe Text -- ^ Original status on the exchange when available.
-      , openTime :: Maybe UTCTime -- ^ Past or future opening time in UTC. RFC 3339, fraction truncated after twelve digits.
-      , closeTime :: Maybe UTCTime -- ^ Past or future closing time in UTC. RFC 3339, fraction truncated after twelve digits.
+      , openTime :: Maybe UTCTime -- ^ Past or future trading open in UTC. RFC 3339, fraction truncated after twelve digits.
+      , closeTime :: Maybe UTCTime -- ^ Past or future trading close in UTC. RFC 3339, fraction truncated after twelve digits.
       , expectedResolution :: Maybe UTCTime -- ^ Expected resolution instant in UTC. RFC 3339, fraction truncated after twelve digits.
       , latestResolution :: Maybe UTCTime -- ^ Latest resolution instant in UTC. RFC 3339, fraction truncated after twelve digits.
       , settlementTime :: Maybe UTCTime -- ^ Actual settlement instant in UTC. RFC 3339, fraction truncated after twelve digits.

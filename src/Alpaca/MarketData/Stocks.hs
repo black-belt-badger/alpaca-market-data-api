@@ -36,7 +36,8 @@ import Alpaca.MarketData.Time (dayText, timeText)
 import Alpaca.Models (PageToken (..))
 
 -- | Historical feed selectors. Basic includes real-time 'Iex'. Use sufficiently
--- old intervals for 'Sip' (at least 15 minutes) and 'Boats'. 'Otc' and 'Bruce'
+-- old intervals for 'Sip' (at least 15 minutes). For delayed 'Boats' history
+-- confirm overnight access and end at least 15 minutes ago. 'Otc' and 'Bruce'
 -- require separate access. Builders cannot determine account entitlements.
 data StockFeed
   = Sip -- ^ Consolidated US equities feed. Current data requires entitlement.

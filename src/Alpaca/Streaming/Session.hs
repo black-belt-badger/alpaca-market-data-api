@@ -93,7 +93,7 @@ data ProtocolProblem
   | InvalidCredentials -- ^ Code 402. Authentication failed.
   | AlreadyAuthenticated -- ^ Code 403. The connection is already authenticated.
   | AuthenticationTimeout -- ^ Code 404. The authentication window expired.
-  | SymbolLimitExceeded -- ^ Code 405. Check symbol limits and prohibited wildcards on event contracts.
+  | SymbolLimitExceeded -- ^ Code 405. Check symbol limits. On a limited event contract subscription, avoid wildcards.
   | ConnectionLimitExceeded -- ^ Code 406. The connection quota is exhausted.
   | SlowConsumer -- ^ Code 407. The reader fell behind.
   | InsufficientEntitlement -- ^ Code 409. Subscription does not cover the request.
