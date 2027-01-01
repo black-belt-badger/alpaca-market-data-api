@@ -78,7 +78,7 @@ data StockTrade
       , stockTradePrice :: Scientific -- ^ Execution price.
       , stockTradeSize :: Integer -- ^ Quantity executed in shares.
       , stockTradeConditions :: Maybe [Text] -- ^ Condition codes supplied with the observation.
-      , stockTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , stockTradeTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , stockTradeTape :: Maybe Text -- ^ Reporting tape code.
       }
   deriving (Eq, Show)
@@ -97,7 +97,7 @@ data CryptoTrade
       , cryptoTradeId :: Integer -- ^ Execution identifier assigned by the provider or venue.
       , cryptoTradePrice :: Scientific -- ^ Execution price.
       , cryptoTradeSize :: Scientific -- ^ Quantity executed in the base asset.
-      , cryptoTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , cryptoTradeTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , cryptoTradeTakerSide :: Maybe Text -- ^ Side that took liquidity.
       }
   deriving (Eq, Show)
@@ -121,7 +121,7 @@ data StockQuote
       , stockQuoteAskPrice :: Scientific -- ^ Quoted selling price.
       , stockQuoteAskSize :: Integer -- ^ Quantity available at the ask in round lots.
       , stockQuoteConditions :: Maybe [Text] -- ^ Condition codes supplied with the observation.
-      , stockQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , stockQuoteTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , stockQuoteTape :: Maybe Text -- ^ Reporting tape code.
       }
   deriving (Eq, Show)
@@ -141,7 +141,7 @@ data CryptoQuote
       , cryptoQuoteBidSize :: Scientific -- ^ Quantity available at the bid in the base asset.
       , cryptoQuoteAskPrice :: Scientific -- ^ Quoted selling price.
       , cryptoQuoteAskSize :: Scientific -- ^ Quantity available at the ask in the base asset.
-      , cryptoQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , cryptoQuoteTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       }
   deriving (Eq, Show)
 
@@ -172,7 +172,7 @@ data MarketBar
       , barVolume :: Scientific -- ^ Volume in shares for stocks or the base asset for crypto.
       , barTradeCount :: Maybe Integer -- ^ Number of reported trades.
       , barVwap :: Maybe Scientific -- ^ Volume-weighted average price for the interval.
-      , barTime :: UTCTime -- ^ Start of this bar in UTC.
+      , barTime :: UTCTime -- ^ Start of this bar in UTC. RFC 3339, at most nine fractional digits.
       }
   deriving (Eq, Show)
 
@@ -199,7 +199,7 @@ data StockCorrection
       , correctionCorrectedPrice :: Scientific -- ^ Reported price for this instrument.
       , correctionCorrectedSize :: Integer -- ^ Quantity in shares.
       , correctionCorrectedConditions :: [Text] -- ^ Condition codes supplied with the observation.
-      , correctionTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , correctionTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , correctionExchange :: Maybe Text -- ^ Exchange or venue associated with the observation.
       , correctionTape :: Maybe Text -- ^ Reporting tape code.
       }
@@ -222,7 +222,7 @@ data StockCancelError
       , cancelPrice :: Scientific -- ^ Reported price for this instrument.
       , cancelSize :: Integer -- ^ Quantity in shares.
       , cancelAction :: Text -- ^ Provider code for a canceled or erroneous trade.
-      , cancelTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , cancelTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , cancelExchange :: Maybe Text -- ^ Exchange or venue associated with the observation.
       , cancelTape :: Maybe Text -- ^ Reporting tape code.
       }
@@ -245,7 +245,7 @@ data StockStatus
       , statusMessage :: Maybe Text -- ^ Text describing the trading status.
       , statusReasonCode :: Maybe Text -- ^ Provider code explaining the status.
       , statusReasonMessage :: Maybe Text -- ^ Text explaining the reason for the status.
-      , statusTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , statusTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , statusTape :: Maybe Text -- ^ Reporting tape code.
       }
   deriving (Eq, Show)
@@ -264,7 +264,7 @@ data StockLuld
       , luldUpper :: Scientific -- ^ Upper price band.
       , luldLower :: Scientific -- ^ Lower price band.
       , luldIndicator :: Text -- ^ Price band indicator from the provider.
-      , luldTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , luldTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , luldTape :: Maybe Text -- ^ Reporting tape code.
       }
   deriving (Eq, Show)
@@ -281,7 +281,7 @@ data StockImbalance
       { imbalanceSymbol :: Text -- ^ Provider symbol identifying the instrument.
       , imbalancePrice :: Scientific -- ^ Reported price for this instrument.
       , imbalanceTape :: Text -- ^ Reporting tape code.
-      , imbalanceTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , imbalanceTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       }
   deriving (Eq, Show)
 
@@ -296,7 +296,7 @@ data KalshiTrade
   = -- | Contract execution priced in YES terms.
     KalshiTrade
       { kalshiTradeSymbol :: Text -- ^ Provider symbol identifying the instrument.
-      , kalshiTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , kalshiTradeTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , kalshiTradeExchange :: Exchange -- ^ Exchange or venue associated with the observation.
       , kalshiYesPrice :: Scientific -- ^ Execution price in YES terms.
       , kalshiTradeSize :: Scientific -- ^ Quantity executed in contracts.
@@ -335,7 +335,7 @@ data KalshiQuote
   = -- | Separate bids and asks for YES and NO.
     KalshiQuote
       { kalshiQuoteSymbol :: Text -- ^ Provider symbol identifying the instrument.
-      , kalshiQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , kalshiQuoteTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , kalshiQuoteExchange :: Exchange -- ^ Exchange or venue associated with the observation.
       , kalshiYesBid :: OutcomeLevel -- ^ Bid for the YES outcome.
       , kalshiYesAsk :: OutcomeLevel -- ^ Offer for the YES outcome.
@@ -373,7 +373,7 @@ data CryptoOrderbook
   = -- | Apply changes to the named pair, resetting when indicated.
     CryptoOrderbook
       { orderbookSymbol :: Text -- ^ Provider symbol identifying the instrument.
-      , orderbookTime :: UTCTime -- ^ UTC timestamp of the observation.
+      , orderbookTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , orderbookBids :: [BookLevel] -- ^ Changes to buy levels.
       , orderbookAsks :: [BookLevel] -- ^ Changes to sell levels.
       , orderbookReset :: Maybe Bool -- ^ Whether to discard the old book before applying these levels.
@@ -417,6 +417,8 @@ applyOrderbook previous update = do
 
 -- | Decode a JSON frame into typed data without touching network transport.
 -- Options use MsgPack-only frames and must be handled by their own decoder.
+-- JSON errors and the batch failures of 'decodeTypedMessages' return
+-- 'Left' without retaining a successful prefix.
 decodeTypedFrame
   :: StreamFeed -> ByteString.ByteString -> Either String [TypedStreamEvent]
 decodeTypedFrame feed bytes
@@ -424,6 +426,10 @@ decodeTypedFrame feed bytes
   | otherwise = decodeJsonFrame bytes >>= decodeTypedMessages feed
 
 -- | Also accepts the already-decoded envelope from MarketData.
+-- Option feeds fail here. Each data item must be an object with a text
+-- @T@ matching its envelope. Malformed known rows or bad envelopes fail
+-- the whole batch. Unknown matching tags retain their original payload.
+-- Control messages pass through without session sequencing checks.
 decodeTypedMessages :: StreamFeed -> [StreamMessage] -> Either String [TypedStreamEvent]
 decodeTypedMessages feed
   | isOptionFeed feed = const $ Left "options streaming requires MsgPack binary frames"

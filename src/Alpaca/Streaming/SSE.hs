@@ -103,7 +103,9 @@ consume s line
 -- | Check EOF after the last chunk. A final CR already ended its line.
 -- Completed comments and control-only lines need no dispatch.
 -- Even a control-only line without a terminator yields 'TruncatedSSE'.
--- A corrupt record takes precedence and yields 'InvalidUTF8'.
+-- UTF-8 is checked at line boundaries. Corruption already detected on a
+-- completed line takes precedence and yields 'InvalidUTF8'. An invalid
+-- byte on an unfinished line alone therefore yields 'TruncatedSSE'.
 finishSSE :: SSEDecoder -> Either SSEError ()
 finishSSE s
   | corrupt s = Left InvalidUTF8

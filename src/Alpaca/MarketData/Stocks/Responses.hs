@@ -198,6 +198,7 @@ instance FromJSON (SingleStockPage DailyAuctions) where
   parseJSON = parseSinglePage "auctions"
 
 -- | At most one observation per symbol. Missing symbols need not appear.
+-- The currency key may be absent. Explicit null fails.
 data LatestStocks a
   = -- | Map symbols to the latest available observations.
     LatestStocks
@@ -207,6 +208,7 @@ data LatestStocks a
   deriving (Eq, Show)
 
 -- | The single-symbol latest endpoints require both symbol and observation.
+-- The currency key may be absent. Explicit null fails.
 data LatestStock a
   = -- | Latest value for a single symbol.
     LatestStock
@@ -240,6 +242,9 @@ instance FromJSON (LatestStock StockTrade) where
 
 -- | A flat object. Every component can be absent. The single route also
 -- documents optional symbol and currency fields.
+-- Known component keys may be absent. An explicit JSON null fails.
+-- Only single-symbol decoding reads the optional symbol and currency
+-- (omit instead of null). Entries in 'StockSnapshots' leave both unset.
 data StockSnapshot
   = -- | Assemble available stock observations for one symbol.
     StockSnapshot

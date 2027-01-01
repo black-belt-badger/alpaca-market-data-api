@@ -132,6 +132,9 @@ classifyProtocolError code = case code of
   other -> UnknownProtocolError other
 
 -- | A recommendation to the runtime, never an automatic retry policy.
+-- Only slow consumers (407) and provider errors classified as 500 advise
+-- backoff. Unknown codes leave the decision open. Other classified codes
+-- require a request or entitlement fix.
 retryDisposition :: ProtocolProblem -> RetryDisposition
 retryDisposition SlowConsumer = RetryWithBackoff
 retryDisposition ProviderInternalError = RetryWithBackoff

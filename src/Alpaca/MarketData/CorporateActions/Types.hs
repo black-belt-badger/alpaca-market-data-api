@@ -188,7 +188,7 @@ data ActionDetails a
       { security :: Security -- ^ Security affected by this action.
       , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
       , payments :: PaymentDates -- ^ Available record and payment dates.
-      , rate :: a -- ^ Rate in the terms of this action variant.
+      , rate :: a -- ^ Cash dividend rate for the security. The schema gives no currency or multiplier here.
       , special :: Bool -- ^ Whether the dividend is classified as special.
       , foreignIssuer :: Bool -- ^ Whether the issuer is foreign.
       , dividendType :: Maybe DividendType -- ^ Optional classification of the distribution.
@@ -201,7 +201,7 @@ data ActionDetails a
       , buyerSymbol :: Maybe Text -- ^ Buyer symbol, when known.
       , buyerCusip :: Maybe Text -- ^ CUSIP of the identified security when available.
       , buyerIsin :: Maybe Text -- ^ ISIN of the identified security when available.
-      , rate :: a -- ^ Rate in the terms of this action variant.
+      , rate :: a -- ^ Cash merger rate for the acquired security. Confirm the currency and basis in the terms.
       , effectiveDate :: Day -- ^ Day on which the change takes effect.
       , payable :: Maybe Day -- ^ Date consideration is payable, if known.
       }
@@ -234,7 +234,7 @@ data ActionDetails a
   | -- | A security redeemed at the supplied rate.
     Redemption
       { security :: Security -- ^ Security affected by this action.
-      , rate :: a -- ^ Rate in the terms of this action variant.
+      , rate :: a -- ^ Redemption rate. The wire field does not specify a currency or par-value basis.
       , payable :: Maybe Day -- ^ Date consideration is payable, if known.
       }
   | -- | Reorganization with possible cash or replacement securities.
@@ -260,7 +260,7 @@ data ActionDetails a
     RightsDistribution
       { sourceSecurity :: Security -- ^ Security giving rise to the distribution.
       , newSecurity :: Security -- ^ Security after the change.
-      , rate :: a -- ^ Rate in the terms of this action variant.
+      , rate :: a -- ^ Rights distribution rate. Check the entitlement basis in the action terms.
       , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
       , rightsPayable :: Day -- ^ Payment date for the rights.
       , rightsRecord :: Maybe Day -- ^ Record date for the rights.
@@ -291,7 +291,7 @@ data ActionDetails a
       { security :: Security -- ^ Security affected by this action.
       , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
       , payments :: PaymentDates -- ^ Available record and payment dates.
-      , rate :: a -- ^ Rate in the terms of this action variant.
+      , rate :: a -- ^ Post-dividend share ratio. A five percent stock dividend is @1.05@.
       , additionalRate :: Maybe a -- ^ Additional distribution rate, if supplied.
       }
   | -- | Exchange of shares in a merger.

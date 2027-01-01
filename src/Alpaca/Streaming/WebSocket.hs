@@ -114,16 +114,18 @@ converged _ = False
 --
 -- Offline example with @OverloadedStrings@. Import @Text@ from "Data.Text",
 -- "Alpaca.Streaming.MarketData" and "Alpaca.Streaming.WebSocket". Pass
--- dummy credentials and three synthetic server messages in order (welcome,
--- authentication success and a full AAPL bars acknowledgement). This
--- rehearsal discards outbound frames. A transport sends each one once,
--- keeps the returned session and calls 'disconnect' on connection loss.
--- Unexpected events stop this walk and return the session and events intact.
+-- dummy credentials, welcome and authentication messages, then a short
+-- list of synthetic messages ending with a subscription reply or EOF.
+-- This offline walk uses a fixed connection age and discards outgoing
+-- frames. A transport sends them once and measures actual elapsed time.
+-- Keep reading through early data. The example collects these events for
+-- inspection. An application can handle them as they arrive. Acknowledgement
+-- ends the fixture with a simulated disconnect. Exhaustion also disconnects.
 -- Inspect 'Right' for 'SessionFailed' and 'UpdateRejected' as well as a gap.
 --
 -- @
--- walkBars :: Text -> Text -> Frame -> Frame -> Frame -> Either Text (BasicSession, [SessionEvent])
--- walkBars key secret welcome accepted snapshot = do
+-- walkBars :: Text -> Text -> Frame -> Frame -> [Frame] -> Either Text (BasicSession, [SessionEvent])
+-- walkBars key secret welcome accepted replies = do
 --   start <- newSession StockIex [(Bars, [\"AAPL\"])]
 --   step start welcome Connected login
 --   where
@@ -134,8 +136,18 @@ converged _ = False
 --       command <- nextSubscription active
 --       case command of
 --         Nothing -> Left \"expected a subscription command\"
---         Just (sent, _) -> step sent snapshot Acknowledged finish
---     finish confirmed = let (reset, gap) = disconnect confirmed in Right (reset, [gap])
+--         Just (sent, _) -> wait sent [] replies
+--     wait session seen [] = finish session seen
+--     wait session seen (frame : rest) = do
+--       (updated, events) <- receiveFrame 1 frame session
+--       let accumulated = seen ++ events
+--       case events of
+--         [Acknowledged] -> finish updated accumulated
+--         [UpdateRejected _] -> Right (updated, accumulated)
+--         [SessionFailed _] -> Right (updated, accumulated)
+--         _ -> wait updated accumulated rest
+--     finish session seen =
+--       let (reset, gap) = disconnect session in Right (reset, seen ++ [gap])
 --     step session frame expected proceed = do
 --       (updated, events) <- receiveFrame 1 frame session
 --       if events == [expected] then proceed updated else Right (updated, events)

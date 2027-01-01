@@ -65,6 +65,9 @@ data StockAdjustment
 
 -- | Inclusive date or UTC timestamp. Dates stay date-only on the wire.
 -- For local range validation a date compares as midnight UTC.
+-- These request builders reject years outside 0000–9999 and invalid
+-- UTC times of day. A leap second is allowed only at the end of a UTC
+-- month. Its placement is checked without consulting a leap-second list.
 data StockBound
   = OnDate Day -- ^ Supply a calendar date without a time component.
   | AtTime UTCTime -- ^ Supply a UTC timestamp.
@@ -150,6 +153,10 @@ data Tape
   deriving (Eq, Show)
 
 -- | Invalid parameters are reported before a request can be sent.
+-- Symbol requests return 'Left' for no symbols, empty symbols, commas,
+-- whitespace or control characters. A single-symbol path also rejects
+-- @.@ and @..@. History checks ordered bounds, page size and nonempty
+-- cursors. See 'StockHistory' for currency and time rules.
 type StockRequest a = Either Text (Endpoint () a)
 type Parameters = [(Text, Text)]
 

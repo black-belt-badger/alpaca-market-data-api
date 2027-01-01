@@ -55,6 +55,9 @@ data Timeframe
 
 -- | Inclusive bound. Dates stay date-only on the wire and compare as
 -- midnight UTC when validating a range.
+-- These request builders reject years outside 0000–9999 and invalid
+-- UTC times of day. A leap second is allowed only at the end of a UTC
+-- month. Its placement is checked without consulting a leap-second list.
 data Bound
   = DateOnly Day -- ^ Keep a calendar date without adding a time.
   | AtUTC UTCTime -- ^ Use an absolute UTC instant.
@@ -62,6 +65,9 @@ data Bound
 
 -- | Shared by crypto and option history and news. Use unescaped symbols.
 -- Limits apply across symbols. News alone allows an empty symbol list.
+-- Crypto and option history reject empty symbol lists, empty symbols,
+-- commas, whitespace, controls, reversed bounds, page sizes outside
+-- 1–10,000 and empty cursors. Bar builders validate the timeframe.
 data HistoryQuery
   = -- | Combine symbols, time bounds and per-page filters.
     HistoryQuery

@@ -58,6 +58,11 @@ endpoint suffix = get (["v1","event_contracts"] ++ suffix)
 
 -- | Inclusive timestamps. The end defaults to now. The limit (1–10,000,
 -- default 1,000) applies across all symbols. Results are grouped by symbol.
+-- Supply 1–1,000 nonempty symbols without commas, whitespace or controls.
+-- The builders check the range, page size and nonempty cursor.
+-- These request builders reject years outside 0000–9999 and invalid
+-- UTC times of day. A leap second is allowed only at the end of a UTC
+-- month. Its placement is checked without consulting a leap-second list.
 data EventHistory
   = -- | Select pricing history by exchange and contract.
     EventHistory
@@ -92,6 +97,7 @@ history q = do
 
 -- | Aggregated YES prices. Daily and longer intervals start at New York
 -- midnight. Weeks start on Monday.
+-- Supply 1–1,000 contract symbols. See 'EventHistory' for validation.
 eventContractBars :: EventHistory -> Timeframe -> Either Text (Endpoint () (EventPage EventBar))
 eventContractBars q frame = do
   params <- history q
@@ -99,10 +105,12 @@ eventContractBars q frame = do
   pure $ endpoint ["bars"] (params ++ [("timeframe",interval)])
 
 -- | Historical trades, including the taker's outcome.
+-- Supply 1–1,000 contract symbols. See 'EventHistory' for validation.
 eventContractTrades :: EventHistory -> Either Text (Endpoint () (EventPage EventTrade))
 eventContractTrades q = endpoint ["trades"] <$> history q
 
 -- | Historical bid and ask prices and sizes for both outcomes.
+-- Supply 1–1,000 contract symbols. See 'EventHistory' for validation.
 eventContractQuotes :: EventHistory -> Either Text (Endpoint () (EventPage EventQuote))
 eventContractQuotes q = endpoint ["quotes"] <$> history q
 
@@ -167,7 +175,7 @@ instance FromJSON (EventLatest EventSnapshot) where parseJSON = parseLatest "sna
 data EventBar
   = -- | Aggregate YES prices and volume for one interval.
     EventBar
-      { eventBarTime :: UTCTime -- ^ Start of this bar in UTC.
+      { eventBarTime :: UTCTime -- ^ Start of this bar in UTC. RFC 3339, at most nine fractional digits.
       , eventOpen :: Decimal -- ^ First price in the interval.
       , eventHigh :: Decimal -- ^ Highest price in the interval.
       , eventLow :: Decimal -- ^ Lowest price in the interval.
@@ -215,7 +223,7 @@ instance FromJSON TakerSide where
 data EventTrade
   = -- | A trade priced in YES terms with an independent taker side.
     EventTrade
-      { eventTradeTime :: UTCTime -- ^ UTC timestamp of the observation.
+      { eventTradeTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , eventTradeExchange :: Exchange -- ^ Exchange or venue associated with the observation.
       , eventTradePrice :: Decimal -- ^ Execution price in YES terms.
       , eventTradeSize :: Decimal -- ^ Quantity executed in contracts.
@@ -232,7 +240,7 @@ instance FromJSON EventTrade where
 data EventQuote
   = -- | Quote both outcomes separately.
     EventQuote
-      { eventQuoteTime :: UTCTime -- ^ UTC timestamp of the observation.
+      { eventQuoteTime :: UTCTime -- ^ UTC timestamp of the observation. RFC 3339, at most nine fractional digits.
       , eventQuoteExchange :: Exchange -- ^ Exchange or venue associated with the observation.
       , yesBidPrice :: Decimal -- ^ Quoted buying price.
       , yesBidSize :: Decimal -- ^ Quantity available at the bid in contracts.
@@ -251,6 +259,7 @@ instance FromJSON EventQuote where
       <*> price o "nbp" <*> size o "nbs" <*> price o "nap" <*> size o "nas"
 
 -- | Components are independently optional. Present components must be complete.
+-- Known component keys may be absent. An explicit JSON null fails.
 data EventSnapshot
   = -- | Available prices and bars for one contract.
     EventSnapshot
@@ -425,7 +434,7 @@ data Series
       , seriesTitle :: Text -- ^ Display title supplied by the provider.
       , seriesCategories :: [Text] -- ^ Categories associated with this entry.
       , seriesTags :: [Text] -- ^ Provider classification tags.
-      , seriesUpdatedAt :: UTCTime -- ^ Last revision time in UTC.
+      , seriesUpdatedAt :: UTCTime -- ^ Last revision time in UTC. RFC 3339, fraction truncated after twelve digits.
       , seriesSubtitle :: Maybe Text -- ^ Additional title text when supplied.
       , seriesDescription :: Maybe Text -- ^ Description of this family of events.
       , seriesType :: Maybe Text -- ^ Provider series classification.
@@ -448,7 +457,7 @@ data Event
       { eventExchange :: Exchange -- ^ Exchange or venue associated with the observation.
       , eventSymbol :: Text -- ^ Provider symbol identifying the instrument.
       , eventTitle :: Text -- ^ Display title supplied by the provider.
-      , eventUpdatedAt :: UTCTime -- ^ Last revision time in UTC.
+      , eventUpdatedAt :: UTCTime -- ^ Last revision time in UTC. RFC 3339, fraction truncated after twelve digits.
       , eventSeriesSymbol :: Maybe Text -- ^ Parent series identifier, if supplied.
       , eventSubtitle :: Maybe Text -- ^ Additional title text when supplied.
       , eventContracts :: Maybe [Contract] -- ^ Embedded contracts when included in the response.
@@ -488,14 +497,14 @@ data Contract
       , contractTags :: [Text] -- ^ Provider classification tags.
       , canCloseEarly :: Bool -- ^ Whether the contract can close before its scheduled end.
       , contractCurrency :: Text -- ^ Currency code accompanying the amounts.
-      , contractUpdatedAt :: UTCTime -- ^ Last revision time in UTC.
+      , contractUpdatedAt :: UTCTime -- ^ Last revision time in UTC. RFC 3339, fraction truncated after twelve digits.
       , contractSubtitle :: Maybe Text -- ^ Additional title text when supplied.
       , exchangeStatus :: Maybe Text -- ^ Original status on the exchange when available.
-      , openTime :: Maybe UTCTime -- ^ Scheduled opening time in UTC.
-      , closeTime :: Maybe UTCTime -- ^ Scheduled closing time in UTC.
-      , expectedResolution :: Maybe UTCTime -- ^ Expected resolution instant in UTC.
-      , latestResolution :: Maybe UTCTime -- ^ Latest resolution instant in UTC.
-      , settlementTime :: Maybe UTCTime -- ^ Actual settlement instant in UTC.
+      , openTime :: Maybe UTCTime -- ^ Scheduled opening time in UTC. RFC 3339, fraction truncated after twelve digits.
+      , closeTime :: Maybe UTCTime -- ^ Scheduled closing time in UTC. RFC 3339, fraction truncated after twelve digits.
+      , expectedResolution :: Maybe UTCTime -- ^ Expected resolution instant in UTC. RFC 3339, fraction truncated after twelve digits.
+      , latestResolution :: Maybe UTCTime -- ^ Latest resolution instant in UTC. RFC 3339, fraction truncated after twelve digits.
+      , settlementTime :: Maybe UTCTime -- ^ Actual settlement instant in UTC. RFC 3339, fraction truncated after twelve digits.
       , settlementValue :: Maybe Decimal -- ^ Reported settlement amount, preserving decimal precision.
       , contractResult :: Maybe Text -- ^ Resolution result from the provider.
       , rulesPrimary :: Maybe Text -- ^ Primary resolution rules.

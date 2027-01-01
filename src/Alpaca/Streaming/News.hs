@@ -31,8 +31,8 @@ data StreamingNews
       , streamingNewsHeadline :: Text -- ^ Published headline.
       , streamingNewsSummary :: Maybe Text -- ^ Article summary when available.
       , streamingNewsAuthor :: Maybe Text -- ^ Byline as supplied.
-      , streamingNewsCreatedAt :: UTCTime -- ^ Creation time in UTC.
-      , streamingNewsUpdatedAt :: UTCTime -- ^ Last revision time in UTC.
+      , streamingNewsCreatedAt :: UTCTime -- ^ Creation time in UTC. RFC 3339, fraction truncated after twelve digits.
+      , streamingNewsUpdatedAt :: UTCTime -- ^ Last revision time in UTC. RFC 3339, fraction truncated after twelve digits.
       , streamingNewsContent :: Maybe Text -- ^ Article body when available.
       , streamingNewsUrl :: Maybe Text -- ^ Link supplied by the provider.
       , streamingNewsSymbols :: [Text] -- ^ Symbols associated with this update.
