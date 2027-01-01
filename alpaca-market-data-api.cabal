@@ -72,6 +72,7 @@ extra-doc-files:
     test/CorporateActionsSpec.hs
     test/BasicSpec.hs
     test/StockSpec.hs
+    test/BatchSpec.hs
     integration/Main.hs
 
 source-repository head
@@ -168,6 +169,7 @@ test-suite alpaca-market-data-api-test
       EventContractsSpec
       CorporateActionsSpec
       StockSpec
+      BatchSpec
       StreamingSpec
       SessionSpec
       EventsSpec

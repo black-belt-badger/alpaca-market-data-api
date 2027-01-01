@@ -132,3 +132,55 @@ Each operation ID names a minimal request and response test in
 in the [offline safety suite](../integration/Main.hs). The [verification
 commands](../README.md#verify-the-package) run both, plus the separate
 archive consumer. All new examples use synthetic data.
+
+## When a historical bar is malformed
+
+**Decision for Market Data API #2, 1 January 2027.** Keep strict decoding.
+A consumer that asks for a volume total must be able to tell the difference
+between an observed zero, an absent minute and a row that failed to decode.
+Returning only the successful bars in an ordinary `StockPage` loses that
+distinction. Even a well-formed page can contain gaps or a continuation.
+Check the requested interval and symbols before treating it as complete.
+
+[BatchSpec](../test/BatchSpec.hs) compares the public HTTP decoder with a
+test-only diagnostic view inspired by [Lenient Aeson](https://www.bcardiff.com/writing/lenient-aeson/).
+For an ascending one-minute request the first symbol has volumes 5, 0, 7
+and the second has 5, 4, 7. Both paths agree on the six complete bars,
+with a total of 28. Change the middle zero to null. The strict decoder
+rejects the page. The diagnostic view retains the first symbol's rows
+0 and 2, the entire other series and a problem at `KITE[1].v`.
+The total would still be 28 if a caller silently dropped that row.
+The test refuses to produce a total instead.
+
+This experiment accepts only an isolated volume defect in a row whose
+other required fields decode. Its reason is missing, null or invalid.
+It never returns the offending value or parser message. A probe checks
+the remaining fields without creating a replacement observation.
+Positions are zero-based within each original array. A series with
+problems is incomplete. An empty array has no rejected rows. Neither
+proves full coverage. The example's three expected minutes per symbol
+are a caller requirement for this fixture, not a rule that every market
+minute has trades.
+
+Broken syntax, duplicate JSON keys, unexpected symbol groups, conflicting
+row identity, missing timestamps, repeated or descending timestamps and
+invalid cursors stop the diagnostic experiment. These additional identity
+and ordering checks belong to this caller. The public decoder checks
+syntax, unique keys and the response schema. It does not certify that a
+symbol or timestamp belongs to the caller's request. Bars have no enum
+field. The independent trade update test preserves an unknown tag.
+
+A bounded read retry can help a transient failure. Keep the same request,
+including feed, time bounds and page token, and respect quota and retry
+guidance. A deterministic schema error can recur unchanged. Stop and
+investigate it. A general diagnostic API would need field-specific error
+classification, explicit coverage across pages and aggregation rules.
+The retained neighbours help investigation, but do not justify adding
+that second public contract for this use case.
+
+[SEC/EDGAR #45](https://github.com/black-belt-badger/sec-edgar-api/pull/46)
+also kept diagnostics in tests. It must preserve alignment across columns
+to keep an accession attached to the right filing. Here each bar is already
+a record, but attribution still depends on the symbol, timestamp and page.
+The two tests share a rule about preserving identity and reporting loss.
+Their recovery checks differ enough to keep them local.

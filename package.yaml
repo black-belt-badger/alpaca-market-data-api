@@ -34,6 +34,7 @@ extra-doc-files:
   - test/CorporateActionsSpec.hs
   - test/BasicSpec.hs
   - test/StockSpec.hs
+  - test/BatchSpec.hs
   - integration/Main.hs
 extra-source-files:
   - .python-guard.jsonl
@@ -102,6 +103,7 @@ tests:
       - EventContractsSpec
       - CorporateActionsSpec
       - StockSpec
+      - BatchSpec
       - StreamingSpec
       - SessionSpec
       - EventsSpec
