@@ -79,8 +79,9 @@ Bar volume and count are integral, and VWAP is required. Prices use
 64-bit values. Quote and trade conditions are ordered arrays. A pair
 of quote flags applies to bid then ask. Preserve zero prices and blank
 exchange codes. A trade may have a reporting facility `f` (including a
-space) and an update `u`. Distinguish `canceled`, `incorrect` and
-`corrected`. `UnknownUpdate` preserves future codes. Latest trades can
+space) and an update `u`. Exclude canceled trades and the
+invalidated original (`incorrect`). Count its replacement (`corrected`)
+only once. `UnknownUpdate` preserves future codes. Latest trades can
 exclude odd lots and other prints that do not update bar prices.
 
 Snapshots can omit any of `latestTrade`, `latestQuote`, `minuteBar`,

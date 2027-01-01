@@ -353,9 +353,8 @@ instance FromJSON StockImbalance where
 -- strictly between zero and one and a positive size in contracts.
 -- Stream messages omit the currency. Match exchange and symbol in the contract
 -- catalog and use its @currency@ field to interpret prices.
--- Kalshi stream symbols use uppercase letters, digits, dashes and
--- periods. Local checks do not enforce this full provider grammar.
--- For example, lowercase can pass locally and receive stream code 400.
+-- The inbound symbol check accepts lowercase. Preserve the exact case
+-- when matching an event to the contract catalog.
 data KalshiTrade
   = -- | Contract execution priced in YES terms.
     KalshiTrade
@@ -484,11 +483,13 @@ data Orderbook = Orderbook
 -- With a wildcard subscription, removing one named pair leaves it
 -- covered. Remove the wildcard itself and await confirmation before
 -- restoring it or adding explicit pairs. Invalidate all affected books.
--- For the pending feed and selection, a caller can instead stage an
--- early reset and following deltas in order, within explicit time, byte
--- and event limits. Keep them separate from the active book. Promote
--- only on the matching acknowledgement with unchanged intent. Discard
--- staging on overflow, mismatch, refusal, intent change or disconnect.
+-- To stage an early reset, confirm any required removal first, then
+-- send the addition covering this pair. Only then buffer its reset and
+-- following deltas in order, separately by connection, feed and pair.
+-- Limit time, bytes and event count. Promote only if the acknowledgement
+-- for the addition confirms coverage of this pair with unchanged intent.
+-- Discard staging and report a gap on uncertain attribution, overflow,
+-- invalid data, mismatch, refusal, intent change or disconnect.
 applyOrderbook :: Maybe Orderbook -> CryptoOrderbook -> Either Text Orderbook
 applyOrderbook previous update = do
   let symbol = orderbookSymbol update

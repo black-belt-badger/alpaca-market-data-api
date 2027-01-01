@@ -68,8 +68,8 @@ instance FromJSON StockBar where
 -- Do not interpret a future update code as an unmodified trade.
 data TradeUpdate
   = Canceled -- ^ The original execution was canceled.
-  | Incorrect -- ^ The provider marked the execution as incorrect.
-  | Corrected -- ^ A corrected execution.
+  | Incorrect -- ^ Invalidated original print. Exclude it from totals.
+  | Corrected -- ^ Replacement for the invalidated print.
   | UnknownUpdate Text -- ^ Preserve a new correction code verbatim.
   deriving (Eq, Show)
 

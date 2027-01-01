@@ -90,7 +90,9 @@ instance FromJSON OptionQuote where
       <*> o .: "bx" <*> nonNegative o "bp" <*> nonNegative o "bs"
       <*> o .: "ax" <*> nonNegative o "ap" <*> nonNegative o "as" <*> o .: "c"
 
--- | Keep unknown MessagePack event fields as a parsed JSON-shaped Value.
+-- | Known and unknown data events retain a parsed JSON-shaped Value.
+-- Success and error controls drop extra fields. Subscription controls
+-- decode channel arrays through 'StreamMessage'.
 -- This is structural preservation, not original wire bytes or float bits.
 -- Only supported values survive decoding. Even an unknown field fails
 -- the batch if it contains binary data, a non-finite float, duplicate or

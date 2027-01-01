@@ -68,9 +68,8 @@ endpoint suffix = get (["v1","event_contracts"] ++ suffix)
 -- These request builders reject years outside 0000–9999 and invalid
 -- UTC times of day. A leap second is allowed only at the end of a UTC
 -- month. Its placement is checked without consulting a leap-second list.
--- Kalshi stream symbols use uppercase letters, digits, dashes and
--- periods. Local checks do not enforce this full provider grammar.
--- For example, lowercase can pass locally and receive stream code 400.
+-- REST symbol validation permits lowercase. Use the exact symbol from
+-- the catalog. Passing these checks does not establish that it exists.
 -- The documented sort default is ascending. On symbol-first routes, time
 -- order applies within each symbol.
 data EventHistory

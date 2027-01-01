@@ -132,11 +132,15 @@ order, the Basic budgets or the negotiated transport.
   it. Remove the wildcard and await confirmation, invalidating all its
   books, before restoring it or subscribing to explicit pairs. A fresh
   connection also requires fresh books.
-  Alternatively, stage a reset for the pending selection and consecutive
-  deltas in wire order, isolated by connection, feed and symbol. Enforce
-  time, message and byte bounds. Publish only after a matching full
-  acknowledgement with unchanged intent. Discard staging on refusal,
-  mismatch, changed intent, invalid data, overflow or disconnect.
+  To stage an early reset, first confirm any required removal. Start
+  staging only after sending the command that adds book coverage for
+  the pair. Keep the reset and consecutive deltas in wire order, isolated
+  by connection, feed and symbol. Bound time, message count and bytes.
+  Publish only when the acknowledgement for that addition confirms
+  coverage of the pair and intent is unchanged. An early frame alone
+  cannot identify the command. Discard staging and report a gap on
+  uncertain attribution, refusal, mismatch, changed intent, invalid
+  data, overflow or disconnect.
 - [Options](https://docs.alpaca.markets/us/docs/real-time-option-data)
   use `trades/t` and `quotes/q`. Send `Content-Type: application/msgpack`.
   Both directions, including authentication and controls, are binary.
@@ -153,8 +157,11 @@ order, the Basic budgets or the negotiated transport.
   value, not their wire bits. Actual indicative timestamp representation
   still needs a separately authorized event check by the maintainer.
 - [News](https://docs.alpaca.markets/us/docs/streaming-real-time-news)
-  uses `news/n`. Keep the ID and update time together to distinguish
-  revisions. Content may be empty or HTML. Treat it as untrusted text.
+  uses `news/n`. Group revisions by article ID. The typed update time
+  truncates fractions after twelve digits, so two revisions can share
+  the same typed key. Compare the original timestamp text and payload
+  in the parsed event before discarding duplicates. Article content can
+  be empty or HTML. Treat it as untrusted text.
 - [Kalshi](https://docs.alpaca.markets/us/docs/real-time-event-contract-data)
   uses `trades/t` and `quotes/q`, without bars. Keep contract symbols
   opaque and case-sensitive. `kalshiYesPrice` is the YES price even for
@@ -164,7 +171,9 @@ order, the Basic budgets or the negotiated transport.
 
 Use `Events.decodeTypedFrame` for stock, test, crypto and Kalshi,
 `News.decodeNewsFrame` for articles and `Options.decodeOptionFrame`
-for binary options. The session routes among these and preserves extra
-fields structurally. See [the matrix tests](../test/WebSocketSpec.hs),
+for MessagePack option frames. Known and unknown data events retain
+supported extra fields in the parsed value. Success and error controls
+discard extra fields. Subscription controls decode each field other
+than `T` as a channel array. Session notices expose typed results. See [the matrix tests](../test/WebSocketSpec.hs),
 [fixture provenance](FIXTURE-PROVENANCE.md) and the
 [protocol](https://docs.alpaca.markets/us/docs/streaming-market-data).

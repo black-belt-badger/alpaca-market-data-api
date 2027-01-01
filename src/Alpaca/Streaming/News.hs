@@ -60,7 +60,9 @@ instance FromJSON StreamingNews where
       <*> o .:? "content" <*> o .:? "url"
       <*> pure (maybe [] id symbols) <*> o .: "source"
 
--- | Original parsed JSON is retained for unknown future article fields.
+-- | The parsed article retains the original timestamp text and extra
+-- fields. Distinct revisions can share an ID and typed update time
+-- after truncation. Compare the parsed articles before deduplicating.
 data NewsStreamMessage
   = NewsArticleEvent StreamingNews Value -- ^ Typed article and original parsed value.
   | NewsControl StreamMessage -- ^ Session notice on the news connection.
