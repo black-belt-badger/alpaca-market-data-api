@@ -110,6 +110,10 @@ establish sample access only. See the [access comparisons](BASIC-ACCESS.md#restr
 | Exchanges | Same selectors as L, default `sip`. A code can name different venues per feed. Metadata access does not imply price access. |
 | Conditions | Choose `trade` or `quote` and tape A, B or C. Observation tapes can also include N and O. |
 
+The BOATS and derived overnight data window is 8 p.m.–4 a.m. ET.
+Keep a 15-minute margin on the end of Basic BOATS history.
+The [overnight NMS extension](BASIC-ACCESS.md#overnight-stocks) covers
+9 p.m.–4 a.m. ET and does not add ATS data to SIP.
 See the [retail overnight feed guide](https://docs.alpaca.markets/us/docs/245-trading-for-trading-api).
 The [Market Data FAQ](https://docs.alpaca.markets/us/docs/market-data-faq) limits OTC data to specially subscribed broker partners. Leave Bruce access unverified.
 

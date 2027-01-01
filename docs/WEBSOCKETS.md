@@ -14,7 +14,12 @@ each supported path to its entire **offline** contract. The last column
 lists the one channel acknowledged per production path in the
 [baseline inventory](BASIC-ACCESS.md#websockets).
 Live delivery and actual entitlement for individual pairs remain unverified
-by this package. Derived overnight trades are delayed by 15 minutes
+by this package. [Overnight exchange data](BASIC-ACCESS.md#overnight-stocks)
+on delayed SIP covers 9 p.m.–4 a.m. ET and excludes ATS data.
+The separate BOATS-derived feed runs from 8 p.m. to 4 a.m. ET.
+Alpaca describes [real-time indicative quotes](https://docs.alpaca.markets/us/docs/245-trading-for-trading-api)
+for that feed. We did not measure WebSocket quote timing.
+Derived overnight trades are delayed by 15 minutes
 and adjusted to the spread. See [the feed description](https://docs.alpaca.markets/us/docs/historical-stock-data-1).
 Silence cannot establish a feed restriction.
 

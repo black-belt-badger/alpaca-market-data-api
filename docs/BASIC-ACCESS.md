@@ -11,6 +11,23 @@ Do not add the two request allowances together. Check the returned rate
 headers. [Most users][stream] have one active connection per endpoint.
 Broker partner plans have different limits.
 
+## Overnight stocks
+
+The [6 December 2026 exchange expansion][nms] extended the Basic
+15-minute delayed SIP stream into the 9 p.m.–4 a.m. ET NMS session.
+Real-time SIP requires Algo Trader Plus. SIP excludes alternative trading
+systems (ATS). Its overnight exchange coverage does not include BOATS.
+The launch guide describes separate feeds and gives no release date for
+combined historical bars.
+
+The [BOATS and derived overnight window][night] runs from 8 p.m. to
+4 a.m. ET. For Basic history, set `feed=boats` and end the query at
+least 15 minutes ago. For latest values and snapshots use `feed=overnight`.
+The [latest quote description][night] specifies indicative real-time
+prices. The [derived feed][derived] delays trades by 15 minutes and adjusts
+them to the spread. Treat the quote timing as a feed description. The
+WebSocket probe confirmed a subscription only.
+
 ## REST and SSE
 
 The linked inventories list every path, builder and query. Counts below
@@ -49,7 +66,7 @@ does not establish that a payload arrived. The test stream is separate.
 
 | Stream | Selection | Source |
 | --- | --- | --- |
-| Stocks | `/v2/iex` is real time on one venue. `/v2/delayed_sip` trails by 15 minutes. `/v1beta1/overnight` is derived from BOATS. Its trades are delayed by 15 minutes and adjusted to the spread. Keep `/v2/sip` and `/v1beta1/boats` outside the Basic session. | [Stocks](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data), [derived feed](https://docs.alpaca.markets/us/docs/historical-stock-data-1), [plan][plans] |
+| Stocks | `/v2/iex` is real time on one venue. `/v2/delayed_sip` trails by 15 minutes, including [overnight NMS, excluding ATS][nms]. `/v1beta1/overnight` is derived from BOATS. The [feed guide][night] describes real-time indicative quotes. Its trades are delayed by 15 minutes and adjusted to the spread. Keep `/v2/sip` and `/v1beta1/boats` outside the Basic session. | [Stocks](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data), [derived feed](https://docs.alpaca.markets/us/docs/historical-stock-data-1), [plan][plans] |
 | Options | `/v1beta1/indicative` uses MessagePack, modified quotes and delayed trades. No wildcard quotes. `/v1beta1/opra` is outside the Basic session. | [Options](https://docs.alpaca.markets/us/docs/real-time-option-data), [feed definitions][schema] |
 | Crypto | Live market streams, with prior acknowledgements on `/v1beta3/crypto/{loc}` for `us`, `us-1` and `eu-1`. | [Crypto](https://docs.alpaca.markets/us/docs/real-time-crypto-pricing-data) |
 | News | Real-time articles on `/v1beta1/news`. Prior acknowledgement only. | [News](https://docs.alpaca.markets/us/docs/streaming-real-time-news) |
@@ -58,7 +75,7 @@ does not establish that a payload arrived. The test stream is separate.
 
 ## Restricted access
 
-The [Trading API guide][night] confirms delayed BOATS quotes and trades alongside bars on the free plan. This extends the documented coverage of our earlier sample. We found no evidence of when that access began or of a new plan change. The [US schema][schema]
+The [Trading API guide][night] confirms delayed BOATS quotes and trades alongside bars on the free plan. This extends the documented coverage of our earlier sample. We could not date the start of that BOATS access. The [delayed SIP expansion][nms] is the dated change to Basic coverage. The [US schema][schema]
 is byte-identical to the 28 December [snapshot](US-STOCKS.md#feeds-and-evidence).
 Its 64 paths comprise the 49 REST paths above, one SSE stream and 14 paths
 outside this package. The latter are seven international stock paths, four
@@ -88,6 +105,8 @@ a stream. WebSocket error 409 means insufficient entitlement, while 406
 indicates a connection limit. Neither silence nor a rejected request
 justifies switching feeds without telling the caller.
 
+[nms]: https://docs.alpaca.markets/us/docs/nms-exchanges-235-overnight-dec-6-2026-faq
+[derived]: https://docs.alpaca.markets/us/docs/historical-stock-data-1
 [night]: https://docs.alpaca.markets/us/docs/245-trading-for-trading-api
 [plans]: https://docs.alpaca.markets/us/docs/about-market-data-api
 [faq]: https://docs.alpaca.markets/us/docs/market-data-faq
