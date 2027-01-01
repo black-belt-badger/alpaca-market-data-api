@@ -160,6 +160,14 @@ cabal install --offline --constraint='tls == 2.7.3' alpaca-market-data-demo-0.1.
 ./bin/alpaca-market-data-demo --rehearse
 ```
 
+The [current WebSocket Client](https://github.com/black-belt-badger/alpaca-market-data-client/blob/037ccf78b1f84e7c4219436a84980d7a96885f5b/src/Alpaca/Client/Stream.hs#L460-L475)
+uses the production host. The Basic session excludes SIP, OPRA and BOATS.
+London and index sockets have no stream constructors here. The published
+Demo cannot exercise these restricted paths. Before any such test, approve
+a separate test transport or simulator and the necessary contracts. Keep
+simulator results separate from provider delivery. Never substitute a
+production address for an unavailable test environment.
+
 ### Draft for Alpaca support
 
 Could you offer temporary, read-only, non-production access for compatibility
@@ -188,7 +196,14 @@ a matching completed bar inside that window. Please confirm the expected
 timestamp freshness for each latest and streaming sample. A status code,
 empty or stale result, silence or acknowledgement alone cannot verify
 delivery. Record these as inconclusive unless a denial is explicit.
-Never substitute a default feed.
+Never substitute a default feed. For every sample require the agreed HTTP
+success and response format or expected stream channel and message type.
+Decode the payload and match the operation, feed, instrument or ISIN and
+agreed freshness where applicable. Use the explicit request and confirmed
+test context when payloads omit identifiers. For logos verify a valid PNG
+and the agreed symbol with placeholders disabled. If identity cannot be
+confirmed, or data are partial, malformed or mismatched, leave the result
+unverified.
 
 Are the following separate arrangements? We would only use samples and
 operations you confirm are available for this purpose.
@@ -222,8 +237,10 @@ use? Please confirm automatic expiry, removal steps and any renewal process.
 
 ### Maintainer follow-up
 
-Only after a decision approving the final text, use [official support](https://alpaca.markets/support)
-or the partnership channel Alpaca designates. Keep credentials outside GitHub.
+Approval of the wording alone does not authorize contact. Before sending,
+record the maintainer's explicit authorization for that text, recipient
+and channel. Use [official support](https://alpaca.markets/support) or
+the designated partnership channel only within that authorization. Keep credentials outside GitHub.
 Record the date and decision for each feed and operation, usage and storage terms, UTC expiry and removal
 or renewal instructions without identifying the account. Keep each unanswered
 or declined row unverified. A grant requires a separate opt-in test plan.
