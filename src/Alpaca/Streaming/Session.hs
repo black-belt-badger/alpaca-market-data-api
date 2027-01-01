@@ -176,7 +176,7 @@ data SubscriptionState = SubscriptionState
 --
 -- @
 -- desiredBars :: Either Text SubscriptionState
--- desiredBars = newSubscriptionState StockIex [(Bars, ["AAPL", "MSFT"])]
+-- desiredBars = newSubscriptionState StockIex [(Bars, [\"AAPL\", \"MSFT\"])]
 -- @
 newSubscriptionState
   :: StreamFeed -> [(StreamChannel, [Text])] -> Either Text SubscriptionState
