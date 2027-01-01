@@ -58,6 +58,8 @@ data Timeframe
 -- These request builders reject years outside 0000–9999 and invalid
 -- UTC times of day. A leap second is allowed only at the end of a UTC
 -- month. Its placement is checked without consulting a leap-second list.
+-- An offset in a response can normalize outside this year range.
+-- Check for a rejected bound even when reusing a decoded time.
 data Bound
   = DateOnly Day -- ^ Keep a calendar date without adding a time.
   | AtUTC UTCTime -- ^ Use an absolute UTC instant.

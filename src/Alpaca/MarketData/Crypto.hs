@@ -4,6 +4,10 @@
 -- | Crypto v1beta3. Supply raw pairs such as @KIP/USD@, and encode each
 -- query value once in the transport. History has no feed or currency key.
 -- Missing pairs can be absent from any response map.
+--
+-- An RFC 3339 offset can move a decoded instant outside UTC years
+-- 0000–9999. Successful response decoding need not make a timestamp
+-- a valid request bound. Check the result of the request builder.
 module Alpaca.MarketData.Crypto
   ( CryptoLocation (..)
     -- * History
@@ -31,7 +35,10 @@ import Alpaca.MarketData.Internal
 import Alpaca.MarketData.Time (timestamp)
 import Alpaca.Models (PageToken)
 
--- | 'Us' selects Alpaca US, 'Us1' and 'Eu1' Kraken US and EU respectively.
+-- | The REST schema labels 'Us' Alpaca US and 'Us1' and 'Eu1' Kraken
+-- US and EU. The history guide describes Alpaca-only sourcing. Stream
+-- assignments may change. Treat these as location selectors without a
+-- guarantee of provenance.
 -- 'Us2' and 'Bs1' are schema values with unconfirmed service availability.
 data CryptoLocation
   = Us -- ^ Select the @us@ location.
@@ -224,6 +231,7 @@ instance FromJSON CryptoQuote where
     CryptoQuote <$> timestamp o <*> o .: "bp" <*> o .: "bs" <*> o .: "ap" <*> o .: "as"
 
 -- | Price and size at one book level.
+-- REST decoding permits negative price or size. Stream levels reject both.
 data BookLevel
   = -- | Price and quantity at one level.
     BookLevel
@@ -235,6 +243,7 @@ instance FromJSON BookLevel where
   parseJSON = withObject "BookLevel" $ \o -> BookLevel <$> o .: "p" <*> o .: "s"
 
 -- | Both arrays are required. Preserve empty sides and the order of levels.
+-- Validate the sign of each price and size before using this REST snapshot.
 data Orderbook
   = -- | Bid and ask levels for a single pair.
     Orderbook

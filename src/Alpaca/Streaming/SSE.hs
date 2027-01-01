@@ -103,8 +103,9 @@ consume s line
 -- | Check EOF after the last chunk. A final CR already ended its line.
 -- Completed comments and control-only lines need no dispatch.
 -- Even a control-only line without a terminator yields 'TruncatedSSE'.
--- UTF-8 is checked at line boundaries. Corruption already detected on a
--- completed line takes precedence and yields 'InvalidUTF8'. An invalid
+-- UTF-8 is checked at line boundaries. Check every 'feedSSE' result.
+-- Only corruption detected in the still-pending block takes precedence
+-- at EOF. Errors already emitted need not be returned again. An invalid
 -- byte on an unfinished line alone therefore yields 'TruncatedSSE'.
 -- An empty stream succeeds. Success proves neither delivery nor that
 -- a requested time or event ID boundary was reached.

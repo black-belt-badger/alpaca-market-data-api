@@ -4,6 +4,10 @@
 -- | Event contract discovery and pricing on 'restBaseUrl'. Supply raw,
 -- case-sensitive symbols. All builders describe bodyless GETs, with JSON
 -- success on HTTP 200. Market data access does not imply trading rights.
+--
+-- An RFC 3339 offset can move a decoded instant outside UTC years
+-- 0000–9999. Successful response decoding need not make a timestamp
+-- a valid request bound. Check the result of the request builder.
 module Alpaca.MarketData.EventContracts
   ( Exchange (..)
     -- * Historical prices
@@ -240,6 +244,10 @@ instance FromJSON EventTrade where
 -- | REST validates each decimal-string price (zero through one inclusive)
 -- and contract size (nonnegative) separately. Neither may have a minus sign.
 -- Zero price does not require zero size here, unlike the stream decoder.
+-- For binary contracts the provider describes each populated ask as
+-- one minus the opposite bid with the same size. This decoder checks
+-- no cross-side equations. Keep missing levels distinct from real quotes.
+-- Find the denomination by contract symbol in the catalog currency field.
 data EventQuote
   = -- | Quote both outcomes separately.
     EventQuote
@@ -504,7 +512,7 @@ data Contract
       , contractCategories :: [Text] -- ^ Categories associated with this entry.
       , contractTags :: [Text] -- ^ Provider classification tags.
       , canCloseEarly :: Bool -- ^ Provider's @can_close_early@ flag. The contract may settle before the scheduled window. See 'settlementTime' for a reported settlement.
-      , contractCurrency :: Text -- ^ Currency code accompanying the amounts.
+      , contractCurrency :: Text -- ^ Denomination for this contract, including its stream prices.
       , contractUpdatedAt :: UTCTime -- ^ Last revision time in UTC. RFC 3339, fraction truncated after twelve digits.
       , contractSubtitle :: Maybe Text -- ^ Additional title text when supplied.
       , exchangeStatus :: Maybe Text -- ^ Original status on the exchange when available.

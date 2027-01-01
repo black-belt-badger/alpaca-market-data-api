@@ -2,6 +2,10 @@
 
 -- | Stock activity and stock or crypto movers. Results are ordered lists,
 -- without pagination. A ranking does not grant access to its source feed.
+--
+-- An RFC 3339 offset can move a decoded instant outside UTC years
+-- 0000–9999. Successful response decoding need not make a timestamp
+-- a valid request bound. Check the result of the request builder.
 module Alpaca.MarketData.Screener
   ( Ranking (..), mostActives, MostActives (..), MostActive (..)
   , MarketType (..), movers, Movers (..), Mover (..)

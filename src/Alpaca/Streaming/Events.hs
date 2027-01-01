@@ -2,6 +2,10 @@
 
 -- | Stock, crypto and event contract data layered over the JSON
 -- WebSocket envelope. This module does not open a socket or own a stream.
+--
+-- An RFC 3339 offset can move a decoded instant outside UTC years
+-- 0000–9999. Successful response decoding need not make a timestamp
+-- a valid request bound. Check the result of the request builder.
 module Alpaca.Streaming.Events
   ( TypedStreamEvent (..)
   , MarketPayload (..)
@@ -304,6 +308,8 @@ instance FromJSON StockImbalance where
 -- | A contract trade always quotes the YES price, even for a NO taker.
 -- Unlike REST, the stream decoder requires a numeric YES price
 -- strictly between zero and one and a positive size in contracts.
+-- Stream messages omit the currency. Look up the symbol in the contract
+-- catalog and use its @currency@ field to interpret prices.
 data KalshiTrade
   = -- | Contract execution priced in YES terms.
     KalshiTrade
@@ -343,6 +349,10 @@ outcome o priceKey sizeKey = do
   pure (OutcomeLevel price size)
 
 -- | Full top of book. Symbols are opaque, case-sensitive identifiers.
+-- For binary contracts the provider describes each populated ask as
+-- one minus the opposite bid with the same size. This decoder checks
+-- no cross-side equations. Keep missing levels distinct from real quotes.
+-- Find the denomination by contract symbol in the catalog currency field.
 data KalshiQuote
   = -- | Separate bids and asks for YES and NO.
     KalshiQuote
@@ -381,6 +391,8 @@ levelDeletes :: BookLevel -> Bool
 levelDeletes level = levelSize level == 0
 
 -- | Snapshot or incremental order book update. Apply in delivery order with 'applyOrderbook'.
+-- Negative prices or sizes fail streaming decoding. The reset flag may be
+-- omitted but explicit null fails.
 data CryptoOrderbook
   = -- | Apply changes to the named pair, resetting when indicated.
     CryptoOrderbook

@@ -58,10 +58,10 @@ data LatestFeed
 -- | Select price and volume adjustments for historical bars.
 data StockAdjustment
   = Raw -- ^ Leave prices and volume unadjusted.
-  | Split -- ^ Adjust for splits.
-  | Dividend -- ^ Adjust for dividends.
-  | SpinOff -- ^ Request historical bar adjustment for spin-offs.
-  | All -- ^ Request all available adjustments.
+  | Split -- ^ Adjust price and volume for forward and reverse splits.
+  | Dividend -- ^ Adjust prices for cash dividends.
+  | SpinOff -- ^ Adjust prices for spin-offs.
+  | All -- ^ Apply split, dividend and spin-off adjustments.
   deriving (Eq, Show)
 
 -- | Inclusive date or UTC timestamp. Dates stay date-only on the wire.
@@ -69,6 +69,8 @@ data StockAdjustment
 -- These request builders reject years outside 0000–9999 and invalid
 -- UTC times of day. A leap second is allowed only at the end of a UTC
 -- month. Its placement is checked without consulting a leap-second list.
+-- An offset in a response can normalize outside this year range.
+-- Check for a rejected bound even when reusing a decoded time.
 data StockBound
   = OnDate Day -- ^ Supply a calendar date without a time component.
   | AtTime UTCTime -- ^ Supply a UTC timestamp.

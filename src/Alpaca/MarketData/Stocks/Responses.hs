@@ -5,6 +5,10 @@
 -- Stock conditions are arrays, share counts are integral and prices retain
 -- decimal precision. "Alpaca.MarketData.Common" supplies the original
 -- multi-asset page types.
+--
+-- An RFC 3339 offset can move a decoded instant outside UTC years
+-- 0000–9999. Successful response decoding need not make a timestamp
+-- a valid request bound. Check the result of the request builder.
 module Alpaca.MarketData.Stocks.Responses
   ( StockBar (..), StockTrade (..), TradeUpdate (..), StockQuote (..)
   , Auction (..), DailyAuctions (..)

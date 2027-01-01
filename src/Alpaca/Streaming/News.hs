@@ -2,6 +2,10 @@
 
 -- | Pure news WebSocket JSON event contracts, independent of transports.
 -- Unlike trade events, T=n articles have no single-symbol S field.
+--
+-- An RFC 3339 offset can move a decoded instant outside UTC years
+-- 0000–9999. Successful response decoding need not make a timestamp
+-- a valid request bound. Check the result of the request builder.
 module Alpaca.Streaming.News
   ( StreamingNews (..)
   , NewsStreamMessage (..)

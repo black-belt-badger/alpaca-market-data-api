@@ -2,6 +2,10 @@
 
 -- | News v1beta1. Use 'newsArticlesWith' for date-only or timestamp bounds.
 -- The two content switches are independent. Treat HTML as untrusted text.
+--
+-- An RFC 3339 offset can move a decoded instant outside UTC years
+-- 0000–9999. Successful response decoding need not make a timestamp
+-- a valid request bound. Check the result of the request builder.
 module Alpaca.MarketData.News
   ( NewsContent (..), newsArticlesWith
   , NewsQuery (..), newsArticles, nextNewsPage
@@ -34,7 +38,8 @@ data NewsContent
   deriving (Eq, Show)
 
 -- | Search by update time and optional symbols. Omit symbols with @[]@.
--- The limit is 1–50, default 10. Pass 'nextNewsToken' to 'nextHistoryPage'
+-- The limit is 1–50. Omission sends no limit. The provider operation
+-- description says the default is ten articles. Pass 'nextNewsToken' to 'nextHistoryPage'
 -- and reuse the same content switches to resume.
 -- Reject invalid or reversed bounds, an empty cursor, limits outside
 -- 1–50, and empty names or symbols containing whitespace, commas or controls.

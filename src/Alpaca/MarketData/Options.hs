@@ -4,6 +4,10 @@
 -- | Options v1beta1. Supply up to 100 contract symbols, or a single
 -- underlying for 'optionChain'. For Basic, end history at least 15 minutes
 -- ago and select 'Indicative' explicitly for latest values and snapshots.
+--
+-- An RFC 3339 offset can move a decoded instant outside UTC years
+-- 0000–9999. Successful response decoding need not make a timestamp
+-- a valid request bound. Check the result of the request builder.
 module Alpaca.MarketData.Options
   ( -- * History
     optionBarsWith, optionTradesWith, OptionPage (..)
@@ -92,7 +96,7 @@ data SnapshotQuery
   = -- | Page and feed filters shared by chain and snapshot requests.
     SnapshotQuery
       { snapshotFeed :: Maybe OptionFeed -- ^ Options feed for this query. An explicit feed still requires access.
-      , snapshotUpdatedSince :: Maybe Bound -- ^ Return observations meeting the update cutoff.
+      , snapshotUpdatedSince :: Maybe Bound -- ^ Include a snapshot if either trade or quote meets the cutoff. The other tick may be older.
       , snapshotLimit :: Maybe Int -- ^ Maximum results requested per page, subject to the route limit.
       , snapshotPageToken :: Maybe PageToken -- ^ Cursor from the preceding snapshot response.
       }
