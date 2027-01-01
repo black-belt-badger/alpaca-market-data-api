@@ -130,8 +130,8 @@ fromStreamMessage message = case message of
   other -> Right (OptionControl other)
 
 -- | Encode option auth directly to MessagePack. The caller owns credentials,
--- transport and redaction. The returned ByteString is printable and
--- contains the credentials. Never display or log it.
+-- transport and redaction. Send the returned ByteString as binary
+-- MessagePack. Its 'show' output can expose credentials. Never log it.
 -- A blank key or secret, or any control character in either, returns
 -- 'Left'. A locally encoded frame does not establish access.
 optionAuthFrame :: Text -> Text -> Either Text ByteString.ByteString

@@ -37,7 +37,9 @@ data NewsContent
       }
   deriving (Eq, Show)
 
--- | Search by update time and optional symbols. Omit symbols with @[]@.
+-- | Search with optional symbols and inclusive bounds. Omit symbols with
+-- @[]@. Sorting uses update time. The schema does not identify which
+-- article timestamp the service uses for the start and end filters.
 -- The limit is 1–50. Omission sends no limit. The provider operation
 -- description says the default is ten articles. Pass 'nextNewsToken' to 'nextHistoryPage'
 -- and reuse the same content switches to resume.

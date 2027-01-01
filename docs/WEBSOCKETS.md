@@ -83,7 +83,9 @@ retain SIP, BOATS and OPRA, which `newSession` excludes from Basic.
    available. The application controls timeouts, retries, cancellation,
    backpressure and connection budgets. Many accounts allow only one
    connection per user per endpoint. Never retry rejected credentials or
-   entitlements automatically.
+   entitlements automatically. For a stock rename, subscribe to the
+   new ticker. Historical mapping can lag the change. Check coverage
+   under both names and keep the gap visible until reconciled.
 
 The session requires one control per message or a nonempty data batch.
 Malformed known events reject the entire batch. Duplicate object keys
@@ -123,6 +125,10 @@ order, the Basic budgets or the negotiated transport.
   its acknowledgement, then add it back and await confirmation, or
   reconnect. If the replacement reset is also early and discarded,
   report the gap. Keep the book uninitialized until a usable reset.
+  A wildcard covers every pair. Removing a named pair cannot override
+  it. Remove the wildcard and await confirmation, invalidating all its
+  books, before restoring it or subscribing to explicit pairs. A fresh
+  connection also requires fresh books.
 - [Options](https://docs.alpaca.markets/us/docs/real-time-option-data)
   use `trades/t` and `quotes/q`. Send `Content-Type: application/msgpack`.
   Both directions, including authentication and controls, are binary.

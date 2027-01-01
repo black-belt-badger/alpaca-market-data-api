@@ -80,6 +80,8 @@ data StockBound
 -- send @asof=-@ to disable mapping. When a window spans a rename,
 -- earlier names may be grouped under the requested ticker. A symbol
 -- unknown on the as-of date falls back to lookup by name alone.
+-- A stock rename still requires subscribing to the new ticker. Historical
+-- mapping can lag the change. Verify coverage before closing a gap.
 data AsOf
   = AsOf Day -- ^ Resolve a symbol as of this date.
   | NoMapping -- ^ Disable symbol mapping.

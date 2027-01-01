@@ -481,6 +481,9 @@ data Orderbook = Orderbook
 -- the new snapshot, or reconnect. Clearing a local book sends no command.
 -- If a replacement reset is also early and discarded, keep the book
 -- uninitialized and surface the gap rather than applying a delta.
+-- With a wildcard subscription, removing one named pair leaves it
+-- covered. Remove the wildcard itself and await confirmation before
+-- restoring it or adding explicit pairs. Invalidate all affected books.
 applyOrderbook :: Maybe Orderbook -> CryptoOrderbook -> Either Text Orderbook
 applyOrderbook previous update = do
   let symbol = orderbookSymbol update

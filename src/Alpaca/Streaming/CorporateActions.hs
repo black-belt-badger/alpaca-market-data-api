@@ -102,6 +102,11 @@ data StreamRequest
 -- upper bounds, including the millisecond timestamp encoded in @until_id@.
 -- The service specifies header precedence for ID replay only. Mixing a
 -- timestamp and reconnect header is rejected as ambiguous.
+-- Reject years outside 0000–9999 and invalid UTC times, including
+-- leap seconds outside the end of a UTC month. Reject an upper bound
+-- earlier than the effective lower bound. For ID replay a supplied
+-- @Last-Event-Id@ replaces the lower bound even though @since_id@
+-- is still sent. Validate restored time requests before resuming by ID.
 subscribeToCorporateActionsEventsSSE :: MarketServer -> UTCTime -> Subscription
                                    -> Either Text StreamRequest
 subscribeToCorporateActionsEventsSSE server now sub = do

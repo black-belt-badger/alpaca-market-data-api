@@ -170,11 +170,16 @@ marketParameters request =
 -- and JSON null cause 'Nothing'. Inspect 'symbolPageToken' first if the
 -- distinction matters, or use strict stock, option or crypto pages.
 -- Keep the same filters. For a wrapped response, import
--- "Alpaca.MarketData.Common" and unwrap the symbol page first.
+-- "Alpaca.MarketData.Common", @unPageToken@ from "Alpaca.Models"
+-- and @qualified Data.Text as Text@. Reject the empty token explicitly.
 --
 -- @
--- resumeBars :: BarsPage -> MarketQuery -> Maybe MarketQuery
--- resumeBars page query = nextMarketPage (unBarsPage page) query
+-- resumeBars :: BarsPage -> MarketQuery -> Either String (Maybe MarketQuery)
+-- resumeBars page query =
+--   case symbolPageToken rows of
+--     Just token | Text.null (unPageToken token) -> Left \"empty cursor\"
+--     _ -> Right (nextMarketPage rows query)
+--   where rows = unBarsPage page
 -- @
 nextMarketPage :: SymbolPage a -> MarketQuery -> Maybe MarketQuery
 nextMarketPage page request =
