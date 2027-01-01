@@ -63,18 +63,18 @@ history :: CryptoLocation -> Text -> HistoryQuery -> Maybe Timeframe
 history loc kind q frame = crypto loc [kind] <$> historyParameters Nothing q frame
 
 -- | Aggregates for one or more pairs. Limit 1–10,000 across all pairs.
--- See 'HistoryQuery' for symbol, range, page and cursor failures.
+-- See t'HistoryQuery' for symbol, range, page and cursor failures.
 cryptoBarsWith :: CryptoLocation -> HistoryQuery -> Timeframe
                -> Either Text (Endpoint () (CryptoPage CryptoBar))
 cryptoBarsWith loc q frame = history loc "bars" q (Just frame)
 
 -- | Prints with trade IDs, fractional sizes and taker sides.
--- See 'HistoryQuery' for symbol, range, page and cursor failures.
+-- See t'HistoryQuery' for symbol, range, page and cursor failures.
 cryptoTradesWith :: CryptoLocation -> HistoryQuery -> Either Text (Endpoint () (CryptoPage CryptoTrade))
 cryptoTradesWith loc q = history loc "trades" q Nothing
 
 -- | Best bid and ask history. Coverage can start at different dates by location.
--- See 'HistoryQuery' for symbol, range, page and cursor failures.
+-- See t'HistoryQuery' for symbol, range, page and cursor failures.
 cryptoQuotesWith :: CryptoLocation -> HistoryQuery -> Either Text (Endpoint () (CryptoPage CryptoQuote))
 cryptoQuotesWith loc q = history loc "quotes" q Nothing
 

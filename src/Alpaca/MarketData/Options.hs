@@ -167,7 +167,7 @@ defaultChainFilters = ChainFilters Nothing Nothing Nothing Nothing Nothing Nothi
 -- Return 'Left' for empty underlying or root symbols, whitespace, commas
 -- or controls in either, or @.@ or @..@ as the underlying. Strike and
 -- expiration ranges must be ordered. An exact expiration must satisfy both
--- bounds. Dates require four-digit years. 'SnapshotQuery' limits and
+-- bounds. Dates require four-digit years. t'SnapshotQuery' limits and
 -- cursor checks also apply.
 optionChain :: Text -> SnapshotQuery -> ChainFilters -> Either Text (Endpoint () OptionSnapshots)
 optionChain underlying q filters = do
@@ -366,6 +366,9 @@ instance FromJSON Greeks where
 
 -- | Every component is independently optional, including implied volatility.
 -- Explicit nulls are invalid. An empty object is a valid snapshot.
+-- Missing Greeks or implied volatility alone do not prove a denial.
+-- Calculation can depend on nonzero quote sides, a recent underlying SIP
+-- trade, time to expiry and a valid implied volatility solution.
 data OptionSnapshot
   = -- | Available observations and risk measures for one contract.
     OptionSnapshot

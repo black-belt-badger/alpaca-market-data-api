@@ -37,6 +37,9 @@ it cannot recover cross-symbol wire order.
   required fields. `newsArticles` and `nextNewsPage` still take `NewsQuery`.
   Both news interfaces validate the same article schema.
 
+Redact [page tokens](../src/Alpaca/Models.hs) before logging.
+Derived `Show` can expose them inside queries, pages and endpoints.
+
 ## Operation matrix
 
 Paths and operation IDs use the spelling in the pinned US OpenAPI,
@@ -112,7 +115,9 @@ boundary qualifies. Chains take one underlying and return contract keys.
 Start with `defaultChainFilters`. Select `Call` or `Put`, inclusive strike or
 date bounds, an exact expiration and a root symbol independently. An exact
 date must satisfy any given bounds. Greeks and implied volatility can be
-omitted independently. When available, Greeks include delta, gamma, theta,
+omitted independently. Missing calculations alone do not prove a denial.
+Check the quote sides, availability of an underlying SIP trade, same-day
+expiry and whether implied volatility could be solved. When available, Greeks include delta, gamma, theta,
 vega and rho.
 
 ### Alpaca.MarketData.News

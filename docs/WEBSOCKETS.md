@@ -94,8 +94,8 @@ The session requires one control per message or a nonempty data batch.
 Malformed known events reject the entire batch. Duplicate object keys
 fail decoding. The JSON decoder caps the absolute value of an explicit
 numeric exponent at 10,000 to prevent integer wraparound. Unknown tags are
-`UnknownEvent`. `DataEvent Matched` means a known channel and symbol
-in the last confirmed snapshot. `Unsolicited` includes data arriving
+`UnknownEvent`. A known payload is `Matched` if its channel in the
+last confirmed snapshot contains a wildcard or a matching symbol. `Unsolicited` includes data arriving
 before the first snapshot or for a different symbol. A pending removal
 still uses the old snapshot. For news any listed symbol can match and a
 wildcard includes stories without symbols. The application reassembles
@@ -132,6 +132,11 @@ order, the Basic budgets or the negotiated transport.
   it. Remove the wildcard and await confirmation, invalidating all its
   books, before restoring it or subscribing to explicit pairs. A fresh
   connection also requires fresh books.
+  Alternatively, stage a reset for the pending selection and consecutive
+  deltas in wire order, isolated by connection, feed and symbol. Enforce
+  time, message and byte bounds. Publish only after a matching full
+  acknowledgement with unchanged intent. Discard staging on refusal,
+  mismatch, changed intent, invalid data, overflow or disconnect.
 - [Options](https://docs.alpaca.markets/us/docs/real-time-option-data)
   use `trades/t` and `quotes/q`. Send `Content-Type: application/msgpack`.
   Both directions, including authentication and controls, are binary.

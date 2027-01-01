@@ -107,7 +107,7 @@ history q = do
 
 -- | Aggregated YES prices. Daily and longer intervals start at New York
 -- midnight. Weeks start on Monday.
--- Supply 1–1,000 contract symbols. See 'EventHistory' for validation.
+-- Supply 1–1,000 contract symbols. See t'EventHistory' for validation.
 eventContractBars :: EventHistory -> Timeframe -> Either Text (Endpoint () (EventPage EventBar))
 eventContractBars q frame = do
   params <- history q
@@ -115,12 +115,12 @@ eventContractBars q frame = do
   pure $ endpoint ["bars"] (params ++ [("timeframe",interval)])
 
 -- | Historical trades, including the taker's outcome.
--- Supply 1–1,000 contract symbols. See 'EventHistory' for validation.
+-- Supply 1–1,000 contract symbols. See t'EventHistory' for validation.
 eventContractTrades :: EventHistory -> Either Text (Endpoint () (EventPage EventTrade))
 eventContractTrades q = endpoint ["trades"] <$> history q
 
 -- | Historical bid and ask prices and sizes for both outcomes.
--- Supply 1–1,000 contract symbols. See 'EventHistory' for validation.
+-- Supply 1–1,000 contract symbols. See t'EventHistory' for validation.
 eventContractQuotes :: EventHistory -> Either Text (Endpoint () (EventPage EventQuote))
 eventContractQuotes q = endpoint ["quotes"] <$> history q
 

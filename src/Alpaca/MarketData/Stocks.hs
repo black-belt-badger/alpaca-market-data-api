@@ -171,7 +171,7 @@ data Tape
 -- Symbol requests return 'Left' for no symbols, empty symbols, commas,
 -- whitespace or control characters. A single-symbol path also rejects
 -- @.@ and @..@. History checks ordered bounds, page size and nonempty
--- cursors. See 'StockHistory' for currency and time rules.
+-- cursors. See t'StockHistory' for currency and time rules.
 type StockRequest a = Either Text (Endpoint () a)
 type Parameters = [(Text, Text)]
 

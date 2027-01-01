@@ -484,6 +484,11 @@ data Orderbook = Orderbook
 -- With a wildcard subscription, removing one named pair leaves it
 -- covered. Remove the wildcard itself and await confirmation before
 -- restoring it or adding explicit pairs. Invalidate all affected books.
+-- For the pending feed and selection, a caller can instead stage an
+-- early reset and following deltas in order, within explicit time, byte
+-- and event limits. Keep them separate from the active book. Promote
+-- only on the matching acknowledgement with unchanged intent. Discard
+-- staging on overflow, mismatch, refusal, intent change or disconnect.
 applyOrderbook :: Maybe Orderbook -> CryptoOrderbook -> Either Text Orderbook
 applyOrderbook previous update = do
   let symbol = orderbookSymbol update

@@ -152,6 +152,13 @@ are `capital_gains_distribution`, `cash_dividend`, `cash_merger`,
    The Client checks fresh emissions before delivery. A callback failure
    or malformed record returns to the caller for a recovery decision.
 
+For bounded replay the Client recognizes the terminal ID or a complete
+length-delimited or chunked HTTP response with clean SSE framing.
+An ambiguous socket EOF is a gap. Retain the last successful checkpoint.
+Do not rely on redelivery of an expired event. Redact raw `EventId`
+values even inside printed subscriptions, requests and action events.
+See [the replay types](../src/Alpaca/Streaming/CorporateActions.hs).
+
 ## Offline evidence and scope
 
 The [US Market Data OpenAPI](https://docs.alpaca.markets/openapi/market-data-api.json)

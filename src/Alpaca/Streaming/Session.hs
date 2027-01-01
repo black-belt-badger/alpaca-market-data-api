@@ -63,6 +63,8 @@ mkAuthentication key secret
     invalid value = Text.null (Text.strip value) || Text.any isControl value
 
 -- | Produce the wire request object, without owning transmission.
+-- This emits JSON. For OPRA and indicative options use @optionAuthFrame@
+-- from "Alpaca.Streaming.Options" to produce binary MessagePack.
 encodeAuthentication :: Authentication -> ByteString.ByteString
 encodeAuthentication (Authentication key secret) =
   LazyByteString.toStrict $ encode $ object
@@ -264,6 +266,9 @@ pendingSubscriptionChanges state =
     target = desiredSubscriptions state
 
 -- | Low-level map representation of the current reconciliation plan.
+-- Even for options the result contains JSON values. Send OPRA and
+-- indicative option deltas with @optionSubscriptionFrame@ from
+-- "Alpaca.Streaming.Options" instead of serializing these as JSON.
 pendingSubscriptionMessages :: SubscriptionState -> Either Text [Value]
 pendingSubscriptionMessages state =
   traverse (uncurry (subscriptionMessage (subscriptionFeed state))) (pendingSubscriptionChanges state)

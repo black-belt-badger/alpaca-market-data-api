@@ -72,6 +72,10 @@ decodeResponse _ = decodeUniqueJson
 -- A different status yields 'UnexpectedStatus'. The configured status can be
 -- any 'Int', including a non-2xx value. The caller handles transport, headers
 -- and URL encoding.
+-- Success checks the configured status and decoded shape. It does not
+-- correlate symbols, returned currency, market or time range with the
+-- request. Compare them where applicable, allowing for symbol mapping
+-- and missing observations.
 decodeHttpResponse :: FromJSON response
                    => Endpoint request response -> Int -> BS.ByteString
                    -> Either ResponseError response

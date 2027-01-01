@@ -269,7 +269,7 @@ instance FromJSON (LatestStock StockTrade) where
 -- documents optional symbol and currency fields.
 -- Known component keys may be absent. An explicit JSON null fails.
 -- Only single-symbol decoding reads the optional symbol and currency
--- (omit instead of null). Entries in 'StockSnapshots' leave both unset.
+-- (omit instead of null). Entries in t'StockSnapshots' leave both unset.
 data StockSnapshot
   = -- | Assemble available stock observations for one symbol.
     StockSnapshot

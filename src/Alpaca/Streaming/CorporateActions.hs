@@ -38,6 +38,8 @@ import Alpaca.Streaming.SSE
 -- canonical text. Parsing cannot prove emission order within a millisecond.
 -- 'processEvent' assumes increasing IDs for fresh events. An out-of-order
 -- ID at or below the checkpoint will be skipped even if previously unseen.
+-- Derived Show includes the raw replay ID. Redact it in subscriptions,
+-- action events and request descriptions before logging.
 newtype EventId = EventId Text deriving (Eq, Ord, Show)
 
 -- | Canonical uppercase wire spelling, also suitable for Last-Event-Id.
@@ -153,8 +155,9 @@ openActionStream status contentType = do
 -- | Reconnect using the last successfully processed ID. For a bounded
 -- timestamp window, repeat the original window to keep its required @since@
 -- and @until@ together. In both cases use 'processEvent' to skip overlap.
--- For bounded ID replay, a checkpoint equal to @until_id@ requests
--- that terminal event again. A later checkpoint makes the request builder
+-- For bounded ID replay, a checkpoint equal to @until_id@ already
+-- records that terminal event. Reopening sets equal inclusive bounds.
+-- Redelivery depends on retention. A later checkpoint makes the request builder
 -- return 'Left'. Track completion separately. A clean 'finishSSE' result
 -- only confirms framing, even on an empty connection.
 -- Unbounded 'Since' switches to header-only ID replay and drops the
@@ -165,6 +168,9 @@ openActionStream status contentType = do
 -- converting it. Header-only replay no longer checks that original time.
 -- For ID selections a supplied @Last-Event-Id@ replaces @since_id@
 -- as the inclusive lower bound even if earlier. Keep the upper bound.
+-- For bounded replay the Client can finish on the terminal ID or a
+-- complete, explicitly length-delimited or chunked HTTP body with clean
+-- SSE framing. An ambiguous socket EOF is a gap. Keep the last checkpoint.
 resumeSubscription :: EventId -> Subscription -> Subscription
 resumeSubscription checkpoint sub = case streamReplay sub of
   Since _ (Just _) -> sub

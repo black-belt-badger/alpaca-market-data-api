@@ -30,6 +30,8 @@ instance ToJSON ApiError where
 -- | Pagination token used by APIs that support next_page_token.
 -- A standalone token can contain empty text. Validate restored tokens
 -- before resuming since continuation helpers treat empty as terminal.
+-- Derived Show includes the raw token. Redact it in enclosing queries,
+-- pages and request descriptions before logging.
 newtype PageToken
   = -- | Preserve the cursor exactly, without interpreting or pre-encoding it.
     PageToken
