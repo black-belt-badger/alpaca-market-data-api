@@ -136,6 +136,117 @@ a stream. WebSocket error 409 means insufficient entitlement, while 406
 indicates a connection limit. Neither silence nor a rejected request
 justifies switching feeds without telling the caller.
 
+## Restricted testing proposal
+
+**1 January 2027 · Draft only.** No outreach, purchase, agreement, new
+permissions or online checks are approved. Keep the [access issue](https://github.com/black-belt-badger/alpaca-market-data-api/issues/5)
+open for the maintainer's decision. Check the [Basic matrix](#rest-and-sse),
+[stream coverage](#websockets) and [dated observations](#baseline-availability-checks)
+before requesting access. Acknowledgement alone does not verify delivery.
+
+### Reproduce the baseline
+
+With GHC 9.10.3, a prepared Cabal cache and a fresh local bin directory,
+install the [published Demo](https://hackage.haskell.org/package/alpaca-market-data-demo-0.1.0.1).
+The TLS constraint reproduces the cached offline build only. It does
+not change the library bounds or prescribe a version for deployments.
+Run without account settings. The default example reads synthetic bars
+across two pages, then shows a disconnect with a missing minute. The
+rehearsal checks 64 scenarios. Neither command establishes paid access.
+
+```sh
+cabal install --offline --constraint='tls == 2.7.3' alpaca-market-data-demo-0.1.0.1 --installdir="$PWD/bin" --install-method=copy
+./bin/alpaca-market-data-demo --offline
+./bin/alpaca-market-data-demo --rehearse
+```
+
+The [current WebSocket Client](https://github.com/black-belt-badger/alpaca-market-data-client/blob/037ccf78b1f84e7c4219436a84980d7a96885f5b/src/Alpaca/Client/Stream.hs#L460-L475)
+uses the production host. The Basic session excludes SIP, OPRA and BOATS.
+London and index sockets have no stream constructors here. The published
+Demo cannot exercise these restricted paths. Before any such test, approve
+a separate test transport or simulator and the necessary contracts. Keep
+simulator results separate from provider delivery. Never substitute a
+production address for an unavailable test environment.
+
+### Draft for Alpaca support
+
+Could you offer temporary, read-only, non-production access for compatibility
+tests of a Haskell Market Data library? We would first like to check real-time
+SIP, OPRA and direct BOATS. We propose a no-cost 72-hour window starting
+at a mutually agreed UTC time, spanning US daytime and overnight sessions.
+Please tell us which test hosts, delays, calendars, message formats, request
+and connection limits, partner restrictions and agreements apply per feed.
+
+The [option feed reference][schema] describes a real-time subscription
+and signed OPRA agreement for the retail OPRA default, or an OPRA
+subscription for a broker partner using partner credentials. Which
+conditions apply to temporary REST and streaming tests? We cannot accept
+terms or activate a subscription through this request. If an agreement is
+required, could you provide an approved simulator instead?
+
+| Priority feed | Proposed HTTP and WebSocket sample | Comparison |
+| --- | --- | --- |
+| SIP | AAPL, HTTP latest quote and minute bars with `feed=sip`, `/v2/sip` quotes | IEX is one venue. Delayed SIP trails by 15 minutes. |
+| OPRA | One approved AAPL option contract, HTTP latest quote with `feed=opra`, `/v1beta1/opra` MessagePack quotes | Indicative quotes are modified and trades delayed. |
+| BOATS | AAPL, HTTP latest quote and minute bars with `feed=boats`, `/v1beta1/boats` quotes | Older BOATS history and the derived overnight stream do not establish direct real-time access. |
+
+For each stock bar sample, use the provider-confirmed active session and
+explicit UTC bounds from five minutes ago through one minute ago. Require
+a matching completed bar inside that window. Please confirm the expected
+timestamp freshness for each latest and streaming sample. A status code,
+empty or stale result, silence or acknowledgement alone cannot verify
+delivery. Record these as inconclusive unless a denial is explicit.
+Never substitute a default feed. For every sample require the agreed HTTP
+success and response format or expected stream channel and message type.
+Decode the payload and match the operation, feed, instrument or ISIN and
+agreed freshness where applicable. Use the explicit request and confirmed
+test context when payloads omit identifiers. For logos verify a valid PNG
+and the agreed symbol with placeholders disabled. If identity cannot be
+confirmed, or data are partial, malformed or mismatched, leave the result
+unverified.
+
+Are the following separate arrangements? We would only use samples and
+operations you confirm are available for this purpose.
+
+| Product | One proposed check per operation |
+| --- | --- |
+| Bruce ATS | AAPL minute bars and latest quote via HTTP with `feed=bruce`. Is any test socket available? |
+| International | London `BT.A:XLON`, GET `/v3/stocks/xlon/latest/quotes` and the quotes channel on `/v3/stocks/xlon`. Can we compare with the separately subscribed 15-minute delayed REST path `/v3/stocks/delayed_xlon/latest/quotes`? |
+| Index | SPX values and bars via HTTP, then `/v1beta1/indices` values. Is a per-index sandbox subscription available? |
+| Fixed income | Latest price and quote via HTTP for one provider-selected US Treasury ISIN. Is each Broker-only? |
+| Logos | AAPL PNG via HTTP with `placeholder=false`. What image-use restrictions apply? |
+| OTC | Minute bars and latest quote via HTTP with `feed=otc` for one approved OTC symbol. Is this restricted to subscribed broker partners? |
+
+Across all feeds, we propose at most 40 data GETs, at most four per minute,
+and at most six WebSocket connections, one at a time, one symbol each,
+for at most 60 seconds or 20 received messages each, whichever comes first.
+No automatic retries, trading or account changes. We would stop on denial,
+unexpected limits or expiry. Stricter provider limits take precedence.
+
+We propose processing responses in memory only, without raw logs or stored
+images, and discarding them immediately after each assertion. On completion,
+denial, interruption, unexpected limits or expiry, close sockets and discard
+all remaining samples, even if an assertion did not finish. Please confirm
+how to terminate access early. May we keep
+only a dated pass, denial or inconclusive result per operation and feed?
+Please specify any retention and deletion requirements. Separately, may we
+publish invented examples, synthetic fixtures and derived documentation?
+We will not redistribute provider data. Where access is unavailable, could
+you offer a simulator or authorized test fixtures and clarify their permitted
+use? Please confirm automatic expiry, removal steps and any renewal process.
+
+### Maintainer follow-up
+
+Approval of the wording alone does not authorize contact. Before sending,
+record the maintainer's explicit authorization for that text, recipient
+and channel. Use [official support](https://alpaca.markets/support) or
+the designated partnership channel only within that authorization. Keep credentials outside GitHub.
+Record the date and decision for each feed and operation, usage and storage terms, UTC expiry and removal
+or renewal instructions without identifying the account. Keep each unanswered
+or declined row unverified. A grant requires a separate opt-in test plan.
+On any exit stop all checks, close connections, remove temporary access and
+verify deletion under the agreed terms. Do not renew automatically.
+
 [nms]: https://docs.alpaca.markets/us/docs/nms-exchanges-235-overnight-dec-6-2026-faq
 [derived]: https://docs.alpaca.markets/us/docs/historical-stock-data-1
 [night]: https://docs.alpaca.markets/us/docs/245-trading-for-trading-api
