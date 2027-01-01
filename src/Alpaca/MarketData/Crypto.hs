@@ -122,6 +122,8 @@ cryptoSnapshots = latest ["snapshots"]
 
 -- | Grouped history. Feed 'cryptoPageToken' to 'nextHistoryPage' even
 -- when the map is empty. A null token is the only end marker.
+-- The @next_page_token@ key is required. Null ends pagination. A nonempty
+-- string continues. An empty string fails decoding.
 data CryptoPage a
   = -- | Historical observations grouped by currency pair.
     CryptoPage
@@ -201,6 +203,7 @@ instance FromJSON TakerSide where
     _ -> fail "invalid taker side"
 
 -- | A print with the provider's 64-bit identifier and taker side.
+-- REST permits negative prices and sizes. The stream rejects them.
 data CryptoTrade
   = -- | One execution with its taker side.
     CryptoTrade
@@ -216,6 +219,7 @@ instance FromJSON CryptoTrade where
     CryptoTrade <$> timestamp o <*> o .: "i" <*> o .: "p" <*> o .: "s" <*> o .: "tks"
 
 -- | Bid and ask sizes are expressed in the base asset.
+-- REST permits negative prices and sizes. The stream rejects them.
 data CryptoQuote
   = -- | Bid and ask for a pair at the observation time.
     CryptoQuote

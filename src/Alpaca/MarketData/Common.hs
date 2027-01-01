@@ -48,7 +48,7 @@ data Sort
 data Timeframe
   = Minutes Int -- ^ Interval in minutes, subject to timeframe validation.
   | Hours Int -- ^ Interval in hours, subject to timeframe validation.
-  | Day -- ^ One trading day.
+  | Day -- ^ One day using the market-specific aggregation boundary.
   | Week -- ^ Weekly aggregation.
   | Months Int -- ^ Interval in months, subject to timeframe validation.
   deriving (Eq, Show)

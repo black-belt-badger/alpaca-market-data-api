@@ -223,7 +223,7 @@ data ActionDetails a
   | -- | Security identifiers before and after a name change.
     NameChange
       { oldSecurity :: Security -- ^ Security before the change.
-      , newSecurity :: Security -- ^ Security after the change.
+      , newSecurity :: Security -- ^ Resulting security or issued leg. See the constructor for its role.
       }
   | -- | A partial redemption with optional lottery information.
     PartialCall
@@ -265,9 +265,10 @@ data ActionDetails a
       }
   | -- | Rights issued to holders of the source security.
     -- SSE rate is rights per source share.
+    -- The new security identifies the right issued.
     RightsDistribution
       { sourceSecurity :: Security -- ^ Security giving rise to the distribution.
-      , newSecurity :: Security -- ^ Security after the change.
+      , newSecurity :: Security -- ^ Resulting security or issued leg. See the constructor for its role.
       , rate :: a -- ^ Action-specific rate. See the constructor for its basis.
       , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
       , rightsPayable :: Day -- ^ Payment date for the rights.
@@ -275,9 +276,11 @@ data ActionDetails a
       , expiration :: Maybe Day -- ^ Last date of the rights.
       }
   | -- | Distribution of a new security from an existing holding.
+    -- The new security is the spin-off. SSE delivers newRate shares of
+    -- the new company for each spinSourceRate parent shares.
     SpinOff
       { sourceSecurity :: Security -- ^ Security giving rise to the distribution.
-      , newSecurity :: Security -- ^ Security after the change.
+      , newSecurity :: Security -- ^ Resulting security or issued leg. See the constructor for its role.
       , spinSourceRate :: a -- ^ Source units used to calculate the spin-off allocation.
       , newRate :: a -- ^ Resulting units in the conversion ratio.
       , exDate :: Maybe Day -- ^ Date on which the security trades without the entitlement.
@@ -315,13 +318,15 @@ data ActionDetails a
       , payable :: Maybe Day -- ^ Date consideration is payable, if known.
       }
   | -- | Separation of a unit into component securities.
+    -- The new security is the primary leg. For SSE, newRate and
+    -- alternateRate are primary and secondary shares delivered per unit.
     UnitSplit
       { oldSecurity :: Security -- ^ Security before the change.
       , oldRate :: a -- ^ Original units in the conversion ratio.
-      , newSecurity :: Security -- ^ Security after the change.
+      , newSecurity :: Security -- ^ Resulting security or issued leg. See the constructor for its role.
       , newRate :: a -- ^ Resulting units in the conversion ratio.
       , alternateSecurity :: Security -- ^ Other security distributed in the unit split.
-      , alternateRate :: a -- ^ Units of the other distributed security.
+      , alternateRate :: a -- ^ Secondary shares delivered per unit on SSE.
       , effectiveDate :: Day -- ^ Day on which the change takes effect.
       , payable :: Maybe Day -- ^ Date consideration is payable, if known.
       }

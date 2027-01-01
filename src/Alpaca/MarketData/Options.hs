@@ -262,6 +262,8 @@ instance FromJSON (OptionLatest OptionTrade) where
   parseJSON = withObject "OptionLatestTrades" $ \o -> OptionLatest <$> o .: "trades"
 
 -- | Both snapshots and chains wrap their contract map and require a cursor.
+-- The @next_page_token@ key is required. Null ends pagination. A nonempty
+-- string continues. An empty string fails decoding.
 data OptionSnapshots
   = -- | Contract snapshots with an optional continuation.
     OptionSnapshots

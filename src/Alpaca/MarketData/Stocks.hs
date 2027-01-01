@@ -76,7 +76,10 @@ data StockBound
   | AtTime UTCTime -- ^ Supply a UTC timestamp.
   deriving (Eq, Show)
 
--- | Resolve a renamed symbol at a particular date or send @asof=-@.
+-- | Resolve a renamed symbol at a particular date (default today) or
+-- send @asof=-@ to disable mapping. When a window spans a rename,
+-- earlier names may be grouped under the requested ticker. A symbol
+-- unknown on the as-of date falls back to lookup by name alone.
 data AsOf
   = AsOf Day -- ^ Resolve a symbol as of this date.
   | NoMapping -- ^ Disable symbol mapping.
@@ -97,9 +100,9 @@ data StockHistory
       , stockLimit :: Maybe Int -- ^ Page size across all symbols, 1–10,000 (default 1,000).
       , stockSort :: Maybe Sort -- ^ Requested result ordering. Omission leaves the default to the service.
       , stockPageToken :: Maybe PageToken -- ^ Cursor from the preceding stock response.
-      , stockAsOf :: Maybe AsOf -- ^ Symbol mapping date or explicit opt-out.
+      , stockAsOf :: Maybe AsOf -- ^ Mapping date (default today). A rename can return older rows under the requested ticker.
       , stockFeed :: Maybe StockFeed -- ^ Historical feed. Omit to use the provider default.
-      , stockCurrency :: Maybe Text -- ^ Exactly three uppercase ASCII letters. Provider support is unchecked.
+      , stockCurrency :: Maybe Text -- ^ Default USD. Exactly three uppercase ASCII letters. Provider support is unchecked.
       }
   deriving (Eq, Show)
 
@@ -133,7 +136,7 @@ data LatestOptions
   = -- | Select the feed and currency for current observations.
     LatestOptions
       { latestFeed :: Maybe LatestFeed -- ^ Source for the latest observations. Access depends on entitlement.
-      , latestCurrency :: Maybe Text -- ^ Exactly three uppercase ASCII letters. Provider support is unchecked.
+      , latestCurrency :: Maybe Text -- ^ Default USD. Exactly three uppercase ASCII letters. Provider support is unchecked.
       }
   deriving (Eq, Show)
 

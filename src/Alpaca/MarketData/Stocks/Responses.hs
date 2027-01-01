@@ -36,6 +36,8 @@ import Alpaca.Models (PageToken (..))
 -- Stock and option aggregation rules can select different trades for
 -- open and close, high and low, and volume. A print can add volume
 -- without changing any price, as with an odd-lot stock trade.
+-- Stock daily bars use the New York day. Interpret the UTC timestamp
+-- with that boundary when grouping stock activity.
 data StockBar
   = -- | Aggregate stock observations for one time interval.
     StockBar
@@ -74,6 +76,7 @@ instance FromJSON TradeUpdate where
 
 -- | A print with ordered condition flags. The @f@ and @u@ fields may be
 -- omitted. Explicit null fails for either.
+-- REST permits negative prices. The stream rejects them.
 data StockTrade
   = -- | Report a stock execution with venue and trade identifiers.
     StockTrade
@@ -96,6 +99,7 @@ instance FromJSON StockTrade where
 
 -- | A zero price can mean no active order. Two condition codes are in
 -- bid, ask order. A single code applies to both sides.
+-- REST permits negative prices. The stream rejects them.
 data StockQuote
   = -- | Represent both sides of the stock quote.
     StockQuote

@@ -88,7 +88,8 @@ Hpack 0.39.6 (bundled with the pinned Stack version) generates
 `alpaca-market-data-api.cabal` from `package.yaml`. Keep both files in sync.
 
 ```sh
-stack test --ghc-options=-Werror
+stack --system-ghc --no-install-ghc --lock-file=error-on-write clean
+stack --system-ghc --no-install-ghc --lock-file=error-on-write --hpack-force test --ghc-options='-Wmissing-signatures -Werror'
 stack haddock --no-haddock-deps
 cabal check
 stack sdist --test-tarball
@@ -99,9 +100,9 @@ To compile the optional integration suite and check request construction
 without opening a connection or reading credentials, use
 
 ```sh
-stack test alpaca-market-data-api:test:alpaca-market-data-api-live \
+stack --system-ghc --no-install-ghc --lock-file=error-on-write test alpaca-market-data-api:test:alpaca-market-data-api-live \
   --flag alpaca-market-data-api:live-integration \
-  --test-arguments=--safety-only --ghc-options=-Werror
+  --test-arguments=--safety-only --ghc-options='-Wmissing-signatures -Werror'
 ```
 
 Live checks are disabled by default. Only an authorized maintainer should

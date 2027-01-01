@@ -104,6 +104,8 @@ corporateActions q = do
 
 -- | Only groups present on the wire appear in the map. Unknown groups
 -- are retained separately. Known groups always require typed rows.
+-- The @next_page_token@ key is required. Null ends pagination. A nonempty
+-- string continues. An empty string fails decoding.
 data ActionPage
   = -- | Separate recognized action groups from unfamiliar groups.
     ActionPage

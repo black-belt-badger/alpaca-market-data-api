@@ -179,6 +179,8 @@ instance FromJSON NewsArticle where
       <*> o .: "symbols" <*> nonempty o "source" <*> (o .:? "url" >>= traverse uri)
 
 -- | Articles in provider order and a required, nullable continuation.
+-- The @next_page_token@ key is required. Null ends pagination. A nonempty
+-- string continues. An empty string fails decoding.
 data NewsPage
   = -- | Article results and their optional continuation.
     NewsPage

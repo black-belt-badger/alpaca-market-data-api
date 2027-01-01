@@ -136,6 +136,8 @@ eventContractSnapshots :: Exchange -> [Text] -> Either Text (Endpoint () (EventL
 eventContractSnapshots x ss = endpoint ["snapshots"] <$> pricing x ss
 
 -- | A history page may contain only part of one symbol's history.
+-- The @next_page_token@ key is required. Null ends pagination. A nonempty
+-- string continues. An empty string fails decoding.
 data EventPage a
   = -- | Group pricing observations by contract symbol.
     EventPage
@@ -419,6 +421,8 @@ instance FromJSON Categories where
   parseJSON v = Categories <$> parseJSON v
 
 -- | Named list and a required, nullable continuation.
+-- The @next_page_token@ key is required. Null ends pagination. A nonempty
+-- string continues. An empty string fails decoding.
 data CatalogPage a
   = -- | Catalog entries in response order.
     CatalogPage
@@ -519,7 +523,7 @@ data Contract
       , openTime :: Maybe UTCTime -- ^ Past or future trading open in UTC. RFC 3339, fraction truncated after twelve digits.
       , closeTime :: Maybe UTCTime -- ^ Past or future trading close in UTC. RFC 3339, fraction truncated after twelve digits.
       , expectedResolution :: Maybe UTCTime -- ^ Expected resolution instant in UTC. RFC 3339, fraction truncated after twelve digits.
-      , latestResolution :: Maybe UTCTime -- ^ Latest resolution instant in UTC. RFC 3339, fraction truncated after twelve digits.
+      , latestResolution :: Maybe UTCTime -- ^ Latest allowed resolution time if delayed, in UTC. RFC 3339, fraction truncated after twelve digits.
       , settlementTime :: Maybe UTCTime -- ^ Actual settlement instant in UTC. RFC 3339, fraction truncated after twelve digits.
       , settlementValue :: Maybe Decimal -- ^ Reported settlement amount, preserving decimal precision.
       , contractResult :: Maybe Text -- ^ Resolution result from the provider.
